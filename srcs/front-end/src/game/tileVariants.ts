@@ -46,6 +46,7 @@ export function getVariant(map: GameMap, r: number, c: number): string
     if (!right) return 'right';
 
 <<<<<<< HEAD
+<<<<<<< HEAD
     // Entouré des 4 côtés : on liste tous les coins intérieurs (diagonales vides)
     const corners: string[] = [];
     if (!solidAt(map, r + 1, c - 1)) corners.push('tl');
@@ -57,6 +58,8 @@ export function getVariant(map: GameMap, r: number, c: number): string
 
     return 'inner_' + corners.join('_');
 =======
+=======
+>>>>>>> 5ed43af (textures)
     // Entouré des 4 côtés : on regarde les diagonales (coin intérieur)
     if (!solidAt(map, r + 1, c - 1)) return 'inner_top_left';
     if (!solidAt(map, r + 1, c + 1)) return 'inner_top_right';
@@ -64,6 +67,9 @@ export function getVariant(map: GameMap, r: number, c: number): string
     if (!solidAt(map, r - 1, c + 1)) return 'inner_bottom_right';
 
     return 'center';
+<<<<<<< HEAD
+>>>>>>> 5ed43af (textures)
+=======
 >>>>>>> 5ed43af (textures)
 }
 

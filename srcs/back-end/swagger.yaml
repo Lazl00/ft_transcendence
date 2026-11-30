@@ -433,8 +433,14 @@ paths:
   /api/match_history/{id}:
     patch:
       tags: [Matches]
-      summary: Close a match
-      description: Sets the match's finished_at and its final status.
+      summary: Close a match and update the players stats
+      description: |
+        Runs in a single transaction: either everything is saved or nothing is.
+        Only a STARTED match can be closed, so a retried request can't give rewards twice.
+        - FINISHED: players are added to the match history and get xp/money rewards
+          (win: 100 xp / 50 money, loss: 25 xp / 10 money).
+        - ABANDONED: players are added to the match history, no rewards.
+        - CANCELED: only the match is closed; `players` must not be sent.
       operationId: updateMatch
       parameters:
         - $ref: '#/components/parameters/MatchIdPath'
@@ -446,13 +452,13 @@ paths:
               $ref: '#/components/schemas/UpdateMatch'
       responses:
         '200':
-          description: The updated match
+          description: The closed match and each player's updated stats
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Match'
+                $ref: '#/components/schemas/MatchResult'
         '400':
-          description: Invalid id or body, or finished_at is before started_at
+          description: Invalid id or body, finished_at is before started_at, or a player is listed twice
           content:
             application/json:
               schema:
@@ -463,6 +469,11 @@ paths:
                     statusCode: 400
                     error: Bad Request
                     message: finished_at must be after started_at
+                duplicatePlayer:
+                  value:
+                    statusCode: 400
+                    error: Bad Request
+                    message: Duplicate player in match
                 validation:
                   value:
                     statusCode: 400
@@ -470,15 +481,32 @@ paths:
                     error: Bad Request
                     message: body/status must be equal to one of the allowed values
         '404':
-          description: No match with this id
+          description: No match with this id, or one of the players doesn't exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                match:
+                  value:
+                    statusCode: 404
+                    error: Not Found
+                    message: Match not found
+                player:
+                  value:
+                    statusCode: 404
+                    error: Not Found
+                    message: Player not found
+        '409':
+          description: The match is not STARTED anymore
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
               example:
-                statusCode: 404
-                error: Not Found
-                message: Match not found
+                statusCode: 409
+                error: Conflict
+                message: Match already ended
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -678,7 +706,7 @@ components:
       properties:
         id:          { type: integer, example: 1 }
         gamemode:    { type: string, enum: [CLASSIC], example: CLASSIC }
-        status:      { type: string, enum: [STARTED, FINISHED, ABANDONED], example: FINISHED }
+        status:      { type: string, enum: [STARTED, FINISHED, ABANDONED, CANCELED], example: FINISHED }
         started_at:  { type: string, format: date-time }
         finished_at: { type: [string, 'null'], format: date-time, description: Null while the match is STARTED }
 
@@ -693,9 +721,50 @@ components:
       type: object
       required: [finished_at, status]
       additionalProperties: false
+      description: "`players` is required for FINISHED and ABANDONED, and not allowed for CANCELED."
       properties:
         finished_at: { type: string, format: date-time, example: '2026-11-24T18:30:00Z' }
-        status:      { type: string, enum: [FINISHED, ABANDONED], example: FINISHED }
+        status:      { type: string, enum: [FINISHED, ABANDONED, CANCELED], example: FINISHED }
+        players:
+          type: array
+          minItems: 2
+          maxItems: 4
+          items:
+            type: object
+            required: [id, is_winner]
+            additionalProperties: false
+            properties:
+              id:        { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
+              is_winner: { type: boolean, example: true }
+          example:
+            - { id: 1, is_winner: true }
+            - { id: 2, is_winner: false }
+      if:
+        properties: { status: { const: CANCELED } }
+      then:
+        not: { required: [players] }
+      else:
+        required: [players]
+
+    MatchResult:
+      description: The closed match, with each player's stats after the update (empty for CANCELED)
+      allOf:
+        - $ref: '#/components/schemas/Match'
+        - type: object
+          required: [players]
+          properties:
+            players:
+              type: array
+              items:
+                type: object
+                required: [id, is_winner, xp, money, xp_gained, money_gained]
+                properties:
+                  id:           { type: integer, example: 1 }
+                  is_winner:    { type: boolean, example: true }
+                  xp:           { type: integer, description: Total xp after the match, example: 1200 }
+                  money:        { type: integer, description: Total money after the match, example: 350 }
+                  xp_gained:    { type: integer, example: 100 }
+                  money_gained: { type: integer, example: 50 }
 
     PlayerMatch:
       type: object
@@ -705,6 +774,6 @@ components:
         match_id:    { type: integer, example: 1 }
         is_winner:   { type: boolean, example: true }
         gamemode:    { type: string, enum: [CLASSIC], example: CLASSIC }
-        status:      { type: string, enum: [STARTED, FINISHED, ABANDONED], example: FINISHED }
+        status:      { type: string, enum: [STARTED, FINISHED, ABANDONED, CANCELED], example: FINISHED }
         started_at:  { type: string, format: date-time }
         finished_at: { type: [string, 'null'], format: date-time, description: Null while the match is STARTED }

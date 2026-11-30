@@ -3,9 +3,17 @@ import { tileTextures } from './tileTextures';
 import { getVariant, pickTexture } from './tileVariants';
 import { map_gen } from './map_gen/map_gen.js';
 import type { GameMap } from './ColorGrid.js';
+import PlayerAnimator from './PlayerAnimator';
 
 // Size (in px) of one matrix cell. Player is 32x48, so 1 cell = player height.
 const TILE = 48;
+
+const PIXEL_FONT = '"Press Start 2P"';
+const KONAMI_CODE = [
+    'arrowup', 'arrowup', 'arrowdown', 'arrowdown',
+    'arrowleft', 'arrowright', 'arrowleft', 'arrowright',
+    'b', 'a', 'enter'
+];
 
 // Solid cells of the matrix and their colour
 //  W = border walls / floor, R = roof, G = ground / platforms
@@ -76,6 +84,9 @@ function mergeCells(map: GameMap, test: (cell: string) => boolean): CellRect[]
 
 export default class GameScene extends Phaser.Scene
 {
+    private konamiInput: string[] = [];
+    private konamiImage?: Phaser.GameObjects.Image;
+
     private coyoteTime = 100;
     private jumpBufferTime = 120;
 
@@ -137,6 +148,10 @@ export default class GameScene extends Phaser.Scene
 
     preload()
     {
+        this.load.image('konami', 'terces.png');
+        this.load.audio('konamiSound', 'terces.wav');
+        PlayerAnimator.preload(this);
+
         for (const [key, url] of Object.entries(tileTextures))
         {
             this.load.image(key, url);
@@ -148,7 +163,6 @@ export default class GameScene extends Phaser.Scene
         const map = map_gen();
         const worldWidth = map[0].length * TILE;
         const worldHeight = map.length * TILE;
-
         // World
         this.physics.world.setBounds(0, 0, worldWidth, worldHeight);
 
@@ -166,6 +180,20 @@ export default class GameScene extends Phaser.Scene
 
         const body = this.player.body as Phaser.Physics.Arcade.Body;
         body.setCollideWorldBounds(true);
+
+        // Animations
+        new PlayerAnimator(this, this.player, () => ({
+            onFloor: body.onFloor(),
+            velocityX: body.velocity.x,
+            velocityY: body.velocity.y,
+            facing: this.isDashing ? this.dashDirection : this.facingDirection,
+            isDashing: this.isDashing,
+            isFastFalling:
+                this.canFastFall &&
+                (this.keys.down.isDown || this.cursors.down.isDown),
+            hasDoubleJump: this.has_double_jump,
+            hasFinished: this.hasFinished
+        }));
 
         
         // Collisions
@@ -196,10 +224,9 @@ export default class GameScene extends Phaser.Scene
             30,
             '00:00.00',
             {
-                fontSize: '32px',
-                fontFamily: 'Arial',
+                fontSize: '24px',
+                fontFamily: PIXEL_FONT,
                 color: '#ffffff',
-                fontStyle: 'bold',
                 stroke: '#171923',
                 strokeThickness: 5
             }
@@ -208,6 +235,11 @@ export default class GameScene extends Phaser.Scene
         this.timerText.setOrigin(0.5, 0);
         this.timerText.setScrollFactor(0);
         this.timerText.setDepth(1000);
+
+        // Redessine le chrono une fois la police chargée
+        document.fonts.load(`24px ${PIXEL_FONT}`).then(() => {
+            this.timerText.style.update(true);
+        });
 
         // Controls
 
@@ -226,6 +258,32 @@ export default class GameScene extends Phaser.Scene
         this.dashKey = this.input.keyboard!.addKey(
             Phaser.Input.Keyboard.KeyCodes.SHIFT
         );
+
+                // Konami code
+        this.konamiInput = [];
+        this.konamiImage = undefined;
+
+        this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
+            // Ignore la répétition quand une touche reste enfoncée
+            if (event.repeat)
+            {
+                return;
+            }
+
+            // Garde seulement les dernières touches tapées
+            this.konamiInput.push(event.key.toLowerCase());
+
+            if (this.konamiInput.length > KONAMI_CODE.length)
+            {
+                this.konamiInput.shift();
+            }
+
+            if (KONAMI_CODE.every((key, i) => this.konamiInput[i] === key))
+            {
+                this.konamiInput = [];
+                this.triggerKonami();
+            }
+        });
     }
 
     // Builds the level from the matrix returned by map_gen()
@@ -373,6 +431,7 @@ export default class GameScene extends Phaser.Scene
         this.canFastFall = false;
         this.has_double_jump = true;
         this.has_air_dash = true;
+        this.facingDirection = 1;
 
         this.cameras.main.centerOn(this.startX, this.startY);
         this.cameras.main.flash(150, 255, 85, 85);
@@ -577,6 +636,31 @@ export default class GameScene extends Phaser.Scene
         );
     }
 
+    private triggerKonami()
+    {
+        // Évite d'empiler les images
+        if (this.konamiImage)
+        {
+            return;
+        }
+
+        this.sound.play('konamiSound');
+
+        this.konamiImage = this.add.image(
+            this.cameras.main.width / 2,
+            this.cameras.main.height / 2,
+            'konami'
+        )
+        .setScrollFactor(0)
+        .setDepth(2000);
+
+        // Disparaît après 3 secondes
+        this.time.delayedCall(3000, () => {
+            this.konamiImage?.destroy();
+            this.konamiImage = undefined;
+        });
+    }
+
     // Fin de la partie
     private finishGame()
     {
@@ -602,9 +686,9 @@ export default class GameScene extends Phaser.Scene
             100,
             'FINISH !',
             {
-                fontSize: '48px',
+                fontSize: '40px',
+                fontFamily: PIXEL_FONT,
                 color: '#55ff88',
-                fontStyle: 'bold',
                 stroke: '#171923',
                 strokeThickness: 6
             }

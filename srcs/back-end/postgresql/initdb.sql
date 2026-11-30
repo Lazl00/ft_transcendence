@@ -74,7 +74,7 @@ CREATE TABLE match_history (
     gamemode VARCHAR(16) NOT NULL DEFAULT 'CLASSIC'
         CHECK (gamemode IN ('CLASSIC')),
     status VARCHAR(16) NOT NULL DEFAULT 'STARTED'
-        CHECK (status IN ('STARTED', 'FINISHED', 'ABANDONED')),
+        CHECK (status IN ('STARTED', 'FINISHED', 'ABANDONED', 'CANCELED')),
     started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     finished_at TIMESTAMPTZ,
     CHECK (finished_at >= started_at)

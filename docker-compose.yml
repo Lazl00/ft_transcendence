@@ -38,9 +38,12 @@ services:
       - "3000:3000"
     networks:
       - internal-network
+    volumes:
+      - avatars_data:/app/avatars/uploads
 
 volumes:
   postgresql_data:
+  avatars_data:
 
 networks:
   internal-network:

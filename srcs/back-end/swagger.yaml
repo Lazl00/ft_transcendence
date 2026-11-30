@@ -89,6 +89,137 @@ paths:
           $ref: '#/components/responses/PlayerNotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Players]
+      summary: Update a player profile
+      description: >
+        Only the username can be edited for now.
+        The avatar can't be changed here, use PUT /api/players/{id}/avatar.
+      operationId: updatePlayer
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlayer'
+      responses:
+        '200':
+          description: The updated player
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '400':
+          description: Invalid id or body (missing username, wrong type, out of range)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 400
+                code: FST_ERR_VALIDATION
+                error: Bad Request
+                message: body must have required property 'username'
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '409':
+          description: The username is already used by another player
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 409
+                error: Conflict
+                message: Username already taken
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/players/{id}/avatar:
+    put:
+      tags: [Players]
+      summary: Upload a new player avatar
+      description: >
+        Sends one image file as multipart/form-data (PNG, JPEG or WEBP, 2 MB max).
+        The type is checked on the file content, not on its name or Content-Type.
+        The server stores it under a generated name, sets avatar_path to its URL
+        and deletes the player's previous uploaded avatar (default avatars are kept).
+      operationId: uploadPlayerAvatar
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PNG, JPEG or WEBP image, 2 MB max
+      responses:
+        '200':
+          description: The player with its new avatar_path
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+              example:
+                id: 1
+                username: Alice
+                level: 7
+                xp: 1200
+                money: 1532
+                avatar_path: /avatars/uploads/1-3f2b8c1e-9a4d-4e7b-8f0a-2c6d1e5b7a90.png
+        '400':
+          description: Invalid id, or no file in the request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 400
+                error: Bad Request
+                message: No file uploaded
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '406':
+          description: The request is not multipart/form-data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 406
+                code: FST_INVALID_MULTIPART_CONTENT_TYPE
+                error: Not Acceptable
+                message: the request is not multipart
+        '413':
+          description: The file is bigger than 2 MB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 413
+                error: Payload Too Large
+                message: Avatar must be 2 MB or less
+        '415':
+          description: The file is not a PNG, JPEG or WEBP image
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 415
+                error: Unsupported Media Type
+                message: Avatar must be a PNG, JPEG or WEBP image
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /api/players/{id}/inventory:
     get:
@@ -620,7 +751,11 @@ components:
         level:       { type: integer, example: 7 }
         xp:          { type: integer, example: 1200 }
         money:       { type: integer, minimum: 0, example: 1532 }
-        avatar_path: { type: string, maxLength: 255, example: /avatars/defaults/default1.png }
+        avatar_path:
+          type: string
+          maxLength: 255
+          description: URL of the avatar image, served by the back-end (e.g. http://localhost:3000/avatars/defaults/default1.png)
+          example: /avatars/defaults/default1.png
 
     NewPlayer:
       type: object
@@ -628,6 +763,13 @@ components:
       additionalProperties: false
       properties:
         username: { type: string, minLength: 1, maxLength: 32, example: Alice }
+
+    UpdatePlayer:
+      type: object
+      required: [username]
+      additionalProperties: false
+      properties:
+        username: { type: string, minLength: 1, maxLength: 32, example: Bob }
 
     Friend:
       type: object

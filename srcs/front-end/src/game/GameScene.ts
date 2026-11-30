@@ -90,6 +90,9 @@ export default class GameScene extends Phaser.Scene
     private coyoteTime = 100;
     private jumpBufferTime = 120;
 
+    private isGliding: boolean = false;
+    private glideSpeed: number = 100;
+
     private dashCooldown = 500;
     private dashDuration = 150;
     private dashSpeed = 650;
@@ -610,6 +613,19 @@ export default class GameScene extends Phaser.Scene
             this.jumpBufferTimer = 0;
         }
 
+        // Glide
+        this.isGliding =
+            !this.isDashing &&
+            !body.onFloor() &&
+            this.cursors.space.isDown;
+
+        if (this.isGliding && body.velocity.y > 0)
+        {
+            body.setVelocityY(
+                Math.min(body.velocity.y, this.glideSpeed)
+            );
+        }
+
         // Fast fall
         if (!this.isDashing && !this.canFastFall)
         {
@@ -675,7 +691,7 @@ export default class GameScene extends Phaser.Scene
         .setDepth(2000);
 
         // Disparaît après 3 secondes
-        this.time.delayedCall(3000, () => {
+        this.time.delayedCall(3800, () => {
             this.konamiImage?.destroy();
             this.konamiImage = undefined;
         });

@@ -119,7 +119,14 @@ const buyItemSchema = {
     }
 };
 
-// Schema for match info update
+// Rewards given to each player when a match is FINISHED
+const MATCH_REWARDS = {
+    win:  { xp: 100, money: 50 },
+    loss: { xp: 25,  money: 10 },
+};
+
+// Schema for closing a match (match info + players results)
+// players is required for FINISHED and ABANDONED, and not allowed for CANCELED
 const updateMatchSchema = {
     params: {
         type: 'object',
@@ -133,10 +140,27 @@ const updateMatchSchema = {
         type: 'object',
         properties: {
             finished_at: {type: 'string', format: 'date-time'},
-            status: {type: 'string', enum: ['FINISHED', 'ABANDONED']},
+            status: {type: 'string', enum: ['FINISHED', 'ABANDONED', 'CANCELED']},
+            players: {
+                type: 'array',
+                minItems: 2,
+                maxItems: 4,
+                items: {
+                    type: 'object',
+                    properties: {
+                        id: {type: 'integer', minimum: 1, maximum: 2147483647},
+                        is_winner: {type: 'boolean'},
+                    },
+                    required: ['id', 'is_winner'],
+                    additionalProperties: false,
+                },
+            },
         },
         required: ['finished_at', 'status'],
         additionalProperties: false,
+        if: { properties: { status: { const: 'CANCELED' } } },
+        then: { not: { required: ['players'] } },
+        else: { required: ['players'] },
     }
 }
 
@@ -365,23 +389,60 @@ app.post<{ Body: { gamemode: string } }>( '/api/match_history' , { schema: addMa
     }
 });
 
-// PATCH update match info
-app.patch<{Params: { id: number}, Body: {finished_at: string, status: 'FINISHED' | 'ABANDONED'}}>('/api/match_history/:id', { schema: updateMatchSchema }, async (req, reply) => {
+// PATCH close a match and update the players stats, all in one transaction
+// - FINISHED:  match closed, players added to player_history, xp/money rewards given
+// - ABANDONED: match closed, players added to player_history, no rewards
+// - CANCELED:  match closed, nothing recorded for the players
+// Only a STARTED match can be closed, so a retried request can't give rewards twice
+type MatchPlayerResult = { id: number, is_winner: boolean };
+type MatchEndStatus = 'FINISHED' | 'ABANDONED' | 'CANCELED';
+
+app.patch<{ Params: { id: number }, Body: { finished_at: string, status: MatchEndStatus, players?: MatchPlayerResult[] } }>(
+    '/api/match_history/:id', { schema: updateMatchSchema }, async (req, reply) => {
+    const { finished_at, status, players = [] } = req.body;
     try {
-        const { rows } = await app.pg.query(
-            `UPDATE match_history SET finished_at = $1, status = $2 WHERE id = $3
-             RETURNING id, gamemode, status, started_at, finished_at`,
-            [req.body.finished_at, req.body.status, req.params.id]
-        );  
-        if (rows.length === 0) {
-            return (reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Match not found' }));
-        }
-        return (rows[0]);
+        const result = await app.pg.transact(async (client) => {
+            const { rows: [match] } = await client.query(
+                `UPDATE match_history SET finished_at = $1, status = $2
+                 WHERE id = $3 AND status = 'STARTED'
+                 RETURNING id, gamemode, status, started_at, finished_at`,
+                [finished_at, status, req.params.id]
+            );
+            if (!match) {
+                const exists = await client.query('SELECT 1 FROM match_history WHERE id = $1', [req.params.id]);
+                if (exists.rowCount === 0)
+                    throw { statusCode: 404, message: 'Match not found' };
+                throw { statusCode: 409, message: 'Match already ended' };
+            }
+
+            const results = [];
+            for (const p of players) {
+                await client.query(
+                    'INSERT INTO player_history (player_id, match_id, is_winner) VALUES ($1, $2, $3)',
+                    [p.id, match.id, p.is_winner]
+                );
+                const reward = status === 'FINISHED' ? (p.is_winner ? MATCH_REWARDS.win : MATCH_REWARDS.loss) : { xp: 0, money: 0 };
+                const { rows: [player] } = await client.query(
+                    `UPDATE players SET xp = xp + $1, money = money + $2 WHERE id = $3
+                     RETURNING id, xp, money`,
+                    [reward.xp, reward.money, p.id]
+                );
+                results.push({ ...player, is_winner: p.is_winner, xp_gained: reward.xp, money_gained: reward.money });
+            }
+            return { ...match, players: results };
+        });
+        return (result);
     } catch (err: any) {
-        // 23514 = check_violation (finished_at < started_at)
-        if (err.code === '23514') {
+        if (err.statusCode === 404)
+            return (reply.code(404).send({ statusCode: 404, error: 'Not Found', message: err.message }));
+        if (err.statusCode === 409)
+            return (reply.code(409).send({ statusCode: 409, error: 'Conflict', message: err.message }));
+        if (err.code === '23503') // FK violation on player_history.player_id
+            return (reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Player not found' }));
+        if (err.code === '23505') // PK violation on player_history
+            return (reply.code(400).send({ statusCode: 400, error: 'Bad Request', message: 'Duplicate player in match' }));
+        if (err.code === '23514') // CHECK (finished_at >= started_at)
             return (reply.code(400).send({ statusCode: 400, error: 'Bad Request', message: 'finished_at must be after started_at' }));
-        }
         req.log.error(err);
         return (reply.code(500).send({ statusCode: 500, error: 'Internal Server Error', message: 'Could not update match' }));
     }

@@ -733,7 +733,7 @@ export default class GameScene extends Phaser.Scene
         .setDepth(2000);
 
         // Disparaît après 3 secondes
-        this.time.delayedCall(3000, () => {
+        this.time.delayedCall(3800, () => {
             this.konamiImage?.destroy();
             this.konamiImage = undefined;
         });

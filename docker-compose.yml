@@ -41,8 +41,38 @@ services:
     networks:
       - internal-network
 
+  loki:
+    image: grafana/loki:3.2.0
+    container_name: loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./srcs/monitoring/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki-data:/loki
+    command: -config.file=/etc/loki/loki-config.yaml
+    networks:
+      - internal-network
+
+  grafana:
+    image: grafana/grafana:13.3.1
+    container_name: grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD_USER}
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - internal-network
+    depends_on:
+      - loki
+
+
 volumes:
   postgresql_data:
+  loki-data:
+  grafana-data:
 
 networks:
   internal-network:

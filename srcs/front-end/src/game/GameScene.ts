@@ -175,6 +175,25 @@ export default class GameScene extends Phaser.Scene
         {
             this.load.image(key, url);
         }
+=======
+>>>>>>> 2e0308c (games are recorded when player finishes.)
+    }
+
+    preload()
+    {
+<<<<<<< HEAD
+        for (const [key, url] of Object.entries(tileTextures))
+        {
+            this.load.image(key, url);
+        }
+    }
+
+    preload()
+    {
+        for (const [key, url] of Object.entries(tileTextures))
+        {
+            this.load.image(key, url);
+        }
     }
 
     create()

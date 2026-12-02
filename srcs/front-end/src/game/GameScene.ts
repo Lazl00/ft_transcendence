@@ -151,6 +151,7 @@ export default class GameScene extends Phaser.Scene
         super('GameScene');
         this.playerId = playerId;
         this.onResultSaved = onResultSaved;
+<<<<<<< HEAD
     }
 
     preload()
@@ -167,6 +168,8 @@ export default class GameScene extends Phaser.Scene
         {
             this.load.image(key, url);
         }
+=======
+>>>>>>> 2e0308c (games are recorded when player finishes.)
     }
 
     preload()

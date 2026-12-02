@@ -12,7 +12,7 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
     // GET all players profiles
     app.get('/players', async (req, reply) => {
         const { rows } = await app.pg.query(
-            'SELECT p.id, p.username, p.level, p.xp, p.money, p.wins, p.losses, p.winrate, p.avatar_path FROM players p');
+            'SELECT p.id, p.username, p.level, p.xp, p.money, p.avatar_path FROM players p');
         return (rows);
     });
 
@@ -22,7 +22,7 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
         try {
             const { rows } = await app.pg.query(
                 `INSERT INTO players (username) VALUES ($1)
-                 RETURNING id, username, level, xp, money, wins, losses, winrate, avatar_path`,
+                 RETURNING id, username, level, xp, money, avatar_path`,
                 [req.body.username]
             );
             return reply.code(201).send(rows[0]);
@@ -36,7 +36,7 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
     // GET single player profile
     app.get<{ Params: { id: number } }>('/players/:id', { schema: playerParamsSchema }, async (req, reply) => {
         const { rows } = await app.pg.query(
-            'SELECT id, username, level, xp, money, wins, losses, winrate, avatar_path FROM players WHERE id = $1',
+            'SELECT id, username, level, xp, money, avatar_path FROM players WHERE id = $1',
             [req.params.id]
         );
         if (rows.length === 0) {
@@ -52,7 +52,7 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
         try {
             const { rows } = await app.pg.query(
                 `UPDATE players SET username = COALESCE($1, username) WHERE id = $2
-                 RETURNING id, username, level, xp, money, wins, losses, winrate, avatar_path`,
+                 RETURNING id, username, level, xp, money, avatar_path`,
                 [req.body.username ?? null, req.params.id]
             );
             if (rows.length === 0)
@@ -101,7 +101,7 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
 
                 const { rows: [player] } = await client.query(
                     `UPDATE players SET avatar_path = $1 WHERE id = $2
-                     RETURNING id, username, level, xp, money, wins, losses, winrate, avatar_path`,
+                     RETURNING id, username, level, xp, money, avatar_path`,
                     [UPLOAD_URL_PREFIX + filename, req.params.id]
                 );
                 return { player, oldPath: old.avatar_path as string };

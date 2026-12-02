@@ -178,6 +178,14 @@ export default class GameScene extends Phaser.Scene
         }
     }
 
+    preload()
+    {
+        for (const [key, url] of Object.entries(tileTextures))
+        {
+            this.load.image(key, url);
+        }
+    }
+
     create()
     {
         this.matchIdPromise = this.createMatch().catch((error: unknown) => {

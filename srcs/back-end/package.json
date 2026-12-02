@@ -9,6 +9,8 @@
     "dependencies": {
         "fastify": "^5.0.0",
         "@fastify/postgres": "^6.1.2",
+        "@fastify/multipart": "^10.1.9",
+        "@fastify/static": "^10.1.12",
         "pg": "^8.23.1",
         "tsx": "^4.23.15"
     },

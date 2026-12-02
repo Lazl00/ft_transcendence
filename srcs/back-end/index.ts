@@ -1,10 +1,11 @@
 import Fastify, { FastifyInstance } from "fastify";
-import fastifyPostgres from "@fastify/postgres";
-import fastifyMultipart from "@fastify/multipart";
-import fastifyStatic from "@fastify/static";
-import { mkdir, writeFile, unlink } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
-import path from "node:path";
+import { mkdir } from "node:fs/promises";
+import { registerDb } from "./plugins/db";
+import { registerUploads, UPLOAD_DIR } from "./plugins/uploads";
+import playersRoutes from "./routes/players";
+import shopRoutes from "./routes/shop";
+import achievementsRoutes from "./routes/achievements";
+import matchesRoutes from "./routes/matches";
 
 // Initiate a Fastify instance
 const app: FastifyInstance = Fastify({

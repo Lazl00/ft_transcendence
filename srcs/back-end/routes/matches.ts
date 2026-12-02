@@ -8,7 +8,7 @@ const MATCH_REWARDS = {
     loss: { xp: 25,  money: 10 },
 };
 
-type MatchPlayerResult = { id: number, is_winner: boolean, left?: boolean };
+type MatchPlayerResult = { id: number, is_winner: boolean };
 type MatchEndStatus = 'FINISHED' | 'ABANDONED' | 'CANCELED';
 
 // Matches and match history
@@ -55,7 +55,7 @@ const matchesRoutes: FastifyPluginAsync = async (app) => {
 
     // PATCH close a match and update the players stats, all in one transaction
     // - FINISHED:  match closed, players added to player_history, xp/money rewards given
-    // - ABANDONED: match closed, players added to player_history, no rewards, a loss for the player(s) with left: true
+    // - ABANDONED: match closed, players added to player_history, no rewards
     // - CANCELED:  match closed, nothing recorded for the players
     // Only a STARTED match can be closed, so a retried request can't give rewards twice
     app.patch<{ Params: { id: number }, Body: { finished_at: string, status: MatchEndStatus, players?: MatchPlayerResult[] } }>(
@@ -82,24 +82,11 @@ const matchesRoutes: FastifyPluginAsync = async (app) => {
                         'INSERT INTO player_history (player_id, match_id, is_winner) VALUES ($1, $2, $3)',
                         [p.id, match.id, p.is_winner]
                     );
-                    const finished = status === 'FINISHED';
-                    const reward = finished ? (p.is_winner ? MATCH_REWARDS.win : MATCH_REWARDS.loss) : { xp: 0, money: 0 };
-                    // FINISHED: winners get a win, the others a loss
-                    // ABANDONED: the player(s) who left get a loss, the ones who stayed get nothing
-                    const win = finished && p.is_winner ? 1 : 0;
-                    const loss = (finished && !p.is_winner) || (status === 'ABANDONED' && p.left === true) ? 1 : 0;
-                    // The right side of SET reads the old row values, so the new totals are recomputed for winrate
-                    // GREATEST(..., 1) avoids a division by zero when the player has no games yet (winrate stays 0)
+                    const reward = status === 'FINISHED' ? (p.is_winner ? MATCH_REWARDS.win : MATCH_REWARDS.loss) : { xp: 0, money: 0 };
                     const { rows: [player] } = await client.query(
-                        `UPDATE players SET
-                            xp = xp + $1,
-                            money = money + $2,
-                            wins = wins + $3,
-                            losses = losses + $4,
-                            winrate = (wins + $3)::float8 / GREATEST(wins + losses + $3 + $4, 1)
-                         WHERE id = $5
-                         RETURNING id, xp, money, wins, losses, winrate`,
-                        [reward.xp, reward.money, win, loss, p.id]
+                        `UPDATE players SET xp = xp + $1, money = money + $2 WHERE id = $3
+                         RETURNING id, xp, money`,
+                        [reward.xp, reward.money, p.id]
                     );
                     results.push({ ...player, is_winner: p.is_winner, xp_gained: reward.xp, money_gained: reward.money });
                 }

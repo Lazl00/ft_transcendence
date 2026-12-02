@@ -1,8 +1,9 @@
 import './ColorGrid.css';
+import { tileTextures } from './tileTextures';
 import { map_gen } from "./map_gen/map_gen.js";
 
 // Defining the types for the tile codes and the game map
-export type TileCode = 'W' | 'E' | 'G' | 'P' | 'S' | 'F';
+export type TileCode = 'W' | 'E' | 'G' | 'P' | 'S' | 'F' | 'R';
 export type GameMap = TileCode[][];
 
 
@@ -31,6 +32,7 @@ const tileColors: Record<TileCode, string> = {
     P: '#f05454',
     S: '#4e4ec8',
     F: '#17d05b',
+    R: '#debe6c'
 };
 
 // The ColorGrid component renders a grid of colored cells based on the provided game map.
@@ -52,7 +54,10 @@ function ColorGrid({ map }: { map: GameMap }) {
                 <div
                     key={`${rowIndex}-${columnIndex}`}
                     className="color-cell"
-                    style={{ backgroundColor: tileColors[tile] }}
+                    style={{
+                        backgroundColor: tileColors[tile],
+                        backgroundImage: tileTextures[tile] ? `url(${tileTextures[tile]})` : undefined,
+                    }}
                 />
             )))}
         </div>

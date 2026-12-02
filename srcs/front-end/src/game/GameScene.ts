@@ -184,6 +184,14 @@ export default class GameScene extends Phaser.Scene
         }
     }
 
+    preload()
+    {
+        for (const [key, url] of Object.entries(tileTextures))
+        {
+            this.load.image(key, url);
+        }
+    }
+
     create()
     {
         const map = map_gen();
@@ -207,6 +215,7 @@ export default class GameScene extends Phaser.Scene
         const body = this.player.body as Phaser.Physics.Arcade.Body;
         body.setCollideWorldBounds(true);
 
+<<<<<<< HEAD
         // Animations
         new PlayerAnimator(this, this.player, () => ({
             onFloor: body.onFloor(),
@@ -221,6 +230,8 @@ export default class GameScene extends Phaser.Scene
             hasFinished: this.hasFinished
         }));
 
+=======
+>>>>>>> 5ed43af (textures)
         
         // Collisions
         this.physics.add.collider(this.player, this.platforms);

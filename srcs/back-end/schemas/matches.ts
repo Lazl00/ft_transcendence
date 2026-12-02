@@ -14,6 +14,7 @@ export const addMatchHistorySchema = {
 
 // Schema for closing a match (match info + players results)
 // players is required for FINISHED and ABANDONED, and not allowed for CANCELED
+// left marks the player(s) who quit; an ABANDONED match needs at least one, a FINISHED match can't have any
 export const updateMatchSchema = {
     params: idParams,
     body: {
@@ -30,6 +31,7 @@ export const updateMatchSchema = {
                     properties: {
                         id: idSchema,
                         is_winner: {type: 'boolean'},
+                        left: {type: 'boolean', default: false},
                     },
                     required: ['id', 'is_winner'],
                     additionalProperties: false,
@@ -38,8 +40,20 @@ export const updateMatchSchema = {
         },
         required: ['finished_at', 'status'],
         additionalProperties: false,
-        if: { properties: { status: { const: 'CANCELED' } } },
-        then: { not: { required: ['players'] } },
-        else: { required: ['players'] },
+        allOf: [
+            {
+                if: { properties: { status: { const: 'CANCELED' } } },
+                then: { not: { required: ['players'] } },
+                else: { required: ['players'] },
+            },
+            {
+                if: { properties: { status: { const: 'ABANDONED' } } },
+                then: { properties: { players: { type: 'array', contains: { type: 'object', properties: { left: { const: true } }, required: ['left'] } } } },
+            },
+            {
+                if: { properties: { status: { const: 'FINISHED' } } },
+                then: { properties: { players: { not: { type: 'array', contains: { type: 'object', properties: { left: { const: true } }, required: ['left'] } } } } },
+            },
+        ],
     }
 };

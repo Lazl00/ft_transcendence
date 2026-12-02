@@ -13,6 +13,7 @@ interface PlayerMatch {
   status: 'STARTED' | 'FINISHED' | 'ABANDONED';
   started_at: string;
   finished_at: string | null;
+  time_taken: string | null;
 }
 
 // Match fields use the database/API enum values; unfinished matches have no finish time yet.
@@ -37,7 +38,8 @@ function isPlayerMatchList(value: unknown): value is PlayerMatch[] {
 
 function formatDateTime(value: string | null): string {
   if (!value) return '—';
-  return new Date(value).toLocaleString();
+  // return new Date(value).toLocaleString();
+  return (value + " sec");
 }
 
 function StatsPage({ player }: StatsPageProps) {
@@ -62,6 +64,16 @@ function StatsPage({ player }: StatsPageProps) {
         if (!isPlayerMatchList(matchesResult)) {
           throw new Error('The server returned match history in an unexpected format.');
         }
+
+        matchesResult.forEach((match) => {
+          if (match.finished_at && match.started_at) {
+            const finishedAt = new Date(match.finished_at).getTime();
+            const startedAt = new Date(match.started_at).getTime();
+            match.time_taken = String(((finishedAt - startedAt) / 1000).toFixed(3));
+          } else {
+            match.time_taken = null;
+          }
+        });
 
         setMatches(matchesResult);
       } catch (loadError) {
@@ -92,8 +104,9 @@ function StatsPage({ player }: StatsPageProps) {
                 <th>Match</th>
                 <th>Game mode</th>
                 <th>Status</th>
-                <th>Started</th>
-                <th>Finished</th>
+                {/* <th>Started</th>
+                <th>Finished</th> */}
+                <th>Time</th>
                 <th>Result</th>
               </tr>
             </thead>
@@ -103,8 +116,9 @@ function StatsPage({ player }: StatsPageProps) {
                   <td>Game {match.match_id}</td>
                   <td>{match.gamemode}</td>
                   <td>{match.status}</td>
-                  <td>{formatDateTime(match.started_at)}</td>
-                  <td>{formatDateTime(match.finished_at)}</td>
+                  {/* <td>{formatDateTime(match.started_at)}</td>
+                  <td>{formatDateTime(match.finished_at)}</td> */}
+                  <td>{formatDateTime(match.time_taken)}</td>
                   <td>
                     {match.status !== 'FINISHED'
                       ? 'No result'

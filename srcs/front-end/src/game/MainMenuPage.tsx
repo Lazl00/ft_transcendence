@@ -38,6 +38,9 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
     const controller = new AbortController();
 
     async function loadCoinCount() {
+      setIsLoadingCoins(true);
+      setCoinError(null);
+
       try {
         // Fetch by the logged-in player's ID instead of showing the first player's balance.
         const response = await fetch(`/api/players/${player.id}`, { signal: controller.signal });

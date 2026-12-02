@@ -158,7 +158,6 @@ export default class GameScene extends Phaser.Scene
 
     preload()
     {
-<<<<<<< HEAD
         this.load.image('konami', 'terces.png');
         this.load.audio('konamiSound', 'terces.wav');
         PlayerAnimator.preload(this);

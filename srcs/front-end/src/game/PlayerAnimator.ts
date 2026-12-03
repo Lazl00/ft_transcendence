@@ -35,7 +35,7 @@ const NAMES = Object.keys(ANIMATIONS) as AnimName[];
 // Les placeholders sont blancs, la teinte leur donne leur couleur.
 // Avec tes sprites en couleur, mets NORMAL_TINT à 0xffffff.
 const NORMAL_TINT = 0x48a9ff;
-const NO_DOUBLE_JUMP_TINT = 0x777777;
+const NO_DOUBLE_JUMP_TINT = 0x41647D;
 
 export default class PlayerAnimator
 {

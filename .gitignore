@@ -1,2 +1,2 @@
 .env
-srcs/back-end/postgresql/seed/test_data.sql
+srcs/back-end/avatars/uploads/

@@ -15,6 +15,16 @@ const KONAMI_CODE = [
     'b', 'a', 'enter'
 ];
 
+function isMatchStartResponse(value: unknown): value is { id: number }
+{
+    return typeof value === 'object'
+        && value !== null
+        && 'id' in value
+        && typeof value.id === 'number'
+        && Number.isInteger(value.id)
+        && value.id > 0;
+}
+
 // Solid cells of the matrix and their colour
 //  W = border walls / floor, R = roof, G = ground / platforms
 const SOLID_COLORS: Record<string, number> = {
@@ -121,6 +131,10 @@ export default class GameScene extends Phaser.Scene
     // Finish Line
     private finishLine!: Phaser.GameObjects.Zone;
     private hasFinished = false;
+    private readonly playerId: number;
+    private readonly onResultSaved: () => void;
+    private matchIdPromise: Promise<number | null> | null = null;
+    private matchStartError: string | null = null;
 
     private player!: Phaser.GameObjects.Rectangle;
     private platforms!: Phaser.Physics.Arcade.StaticGroup;
@@ -144,9 +158,24 @@ export default class GameScene extends Phaser.Scene
     // Touche de dash : SHIFT
     private dashKey!: Phaser.Input.Keyboard.Key;
 
-    constructor()
+    constructor(playerId: number, onResultSaved: () => void)
+    constructor(playerId: number, onResultSaved: () => void)
     {
         super('GameScene');
+        this.playerId = playerId;
+        this.onResultSaved = onResultSaved;
+    }
+
+    preload()
+    {
+        this.load.image('konami', 'terces.png');
+        this.load.audio('konamiSound', 'terces.wav');
+        PlayerAnimator.preload(this);
+
+        for (const [key, url] of Object.entries(tileTextures))
+        {
+            this.load.image(key, url);
+        }
     }
 
     preload()
@@ -163,6 +192,30 @@ export default class GameScene extends Phaser.Scene
 
     create()
     {
+        this.matchIdPromise = this.createMatch().catch((error: unknown) => {
+            this.matchStartError = error instanceof Error ? error.message : 'Could not start match.';
+            console.error('Could not start the match', error);
+            return null;
+        });
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            if (!this.hasFinished)
+            {
+                void this.cancelMatch();
+            }
+        });
+
+        this.matchIdPromise = this.createMatch().catch((error: unknown) => {
+            this.matchStartError = error instanceof Error ? error.message : 'Could not start match.';
+            console.error('Could not start the match', error);
+            return null;
+        });
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            if (!this.hasFinished)
+            {
+                void this.cancelMatch();
+            }
+        });
+
         const map = map_gen();
         const worldWidth = map[0].length * TILE;
         const worldHeight = map.length * TILE;
@@ -712,5 +765,116 @@ export default class GameScene extends Phaser.Scene
         .setOrigin(0.5)
         .setScrollFactor(0)
         .setDepth(1001);
+
+        void this.recordMatchResult();
+    }
+
+    private async recordMatchResult()
+    {
+        const statusText = this.add.text(
+            this.cameras.main.width / 2,
+            155,
+            'Saving result...',
+            {
+                fontSize: '20px',
+                color: '#ffffff',
+                fontStyle: 'bold',
+                stroke: '#171923',
+                strokeThickness: 4
+            }
+        )
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(1001);
+
+        try
+        {
+            if (!this.matchIdPromise)
+            {
+                throw new Error('Match was not initialized.');
+            }
+            const matchId = await this.matchIdPromise;
+            if (matchId === null)
+            {
+                throw new Error(this.matchStartError ?? 'Could not start match.');
+            }
+
+            const response = await fetch(`/api/match_history/${matchId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    finished_at: new Date().toISOString(),
+                    status: 'FINISHED',
+                    players: [{ id: this.playerId, is_winner: true }]
+                })
+            });
+            if (!response.ok)
+            {
+                throw new Error(`Request failed (HTTP ${response.status}).`);
+            }
+            statusText.setText('Result saved');
+            this.onResultSaved();
+        }
+        catch (error)
+        {
+            console.error('Could not save the completed match result', error);
+            const detail = error instanceof Error ? error.message : 'Unknown error';
+            statusText.setText(`Could not save result: ${detail}`);
+            statusText.setColor('#ff8888');
+        }
+
+    }
+
+    private async createMatch(): Promise<number>
+    {
+        const response = await fetch('/api/match_history', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ gamemode: 'CLASSIC' })
+        });
+        if (!response.ok)
+        {
+            throw new Error(`Could not start match (HTTP ${response.status}).`);
+        }
+
+        const result: unknown = await response.json();
+        if (!isMatchStartResponse(result))
+        {
+            throw new Error('The server returned an unexpected match.');
+        }
+        return result.id;
+    }
+
+    private async cancelMatch()
+    {
+        if (!this.matchIdPromise)
+        {
+            return;
+        }
+        const matchId = await this.matchIdPromise;
+        if (matchId === null)
+        {
+            return;
+        }
+
+        try
+        {
+            const response = await fetch(`/api/match_history/${matchId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    finished_at: new Date().toISOString(),
+                    status: 'CANCELED'
+                })
+            });
+            if (!response.ok)
+            {
+                throw new Error(`Could not cancel match (HTTP ${response.status}).`);
+            }
+        }
+        catch (error)
+        {
+            console.error('Could not cancel the unfinished match', error);
+        }
     }
 }

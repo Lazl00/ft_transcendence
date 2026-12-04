@@ -19,7 +19,7 @@ export function put_roof (fixed: e, th: f, rand: () => number) : number
 		}
 		else if (t < 4)
 		{
-			if (s + th.safe_path_1[j] < fixed.height - 4)
+			if (s + th.safe_path_1[j] < fixed.height - 4 && s + th.safe_path_1[j + 1] < fixed.height - 4)
 				s++;
 			if (s + th.safe_path_1[j] > fixed.height - 3)
 				s--;

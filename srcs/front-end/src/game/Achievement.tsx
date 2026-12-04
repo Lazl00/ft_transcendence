@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import './Achievements.css';
+import type { PlayerSession } from './PlayerSession';
+
 
 interface Achievement {
   id: number;
   name: string;
   unlock_condition: string;
+  stat: string;
+    threshold: number;
+    acquired_at?: string; // Optional property to indicate when the achievement was unlocked
 }
 
 // TODO: fetch acievements unlocked by player and modify the display for those achievements.
@@ -19,10 +24,20 @@ function isAchievementList(value: unknown): value is Achievement[] {
     && typeof item.name === 'string'
     && 'unlock_condition' in item
     && typeof item.unlock_condition === 'string'
+    && 'stat' in item
+    && typeof item.stat === 'string'
+    && 'threshold' in item
+    && typeof item.threshold === 'number'
+    && 'acquired_at' in item
+    && (typeof item.acquired_at === 'string' || item.acquired_at === undefined) 
   );
 }
 
-function Achievements() {
+interface ProfilePageProps {
+  player: PlayerSession;
+}
+
+function Achievements({player}: ProfilePageProps) {
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +47,7 @@ function Achievements() {
 
     async function loadAchievements() {
       try {
-        const response = await fetch('/api/achievements', { signal: controller.signal });
+        const response = await fetch(`/api/players/${player.id}/achievements`, { signal: controller.signal });
 
         if (!response.ok) {
           throw new Error(`Could not load achievements (HTTP ${response.status}).`);

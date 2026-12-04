@@ -15,6 +15,16 @@ const KONAMI_CODE = [
     'b', 'a', 'enter'
 ];
 
+function isMatchStartResponse(value: unknown): value is { id: number }
+{
+    return typeof value === 'object'
+        && value !== null
+        && 'id' in value
+        && typeof value.id === 'number'
+        && Number.isInteger(value.id)
+        && value.id > 0;
+}
+
 // Solid cells of the matrix and their colour
 //  W = border walls / floor, R = roof, G = ground / platforms
 const SOLID_COLORS: Record<string, number> = {
@@ -89,6 +99,7 @@ export default class GameScene extends Phaser.Scene
 
     private coyoteTime = 100;
     private jumpBufferTime = 120;
+    private jumpSpeed = 510;
 
     private isGliding: boolean = false;
     private glideSpeed: number = 100;
@@ -121,6 +132,10 @@ export default class GameScene extends Phaser.Scene
     // Finish Line
     private finishLine!: Phaser.GameObjects.Zone;
     private hasFinished = false;
+    private readonly playerId: number;
+    private readonly onResultSaved: () => void;
+    private matchIdPromise: Promise<number | null> | null = null;
+    private matchStartError: string | null = null;
 
     private player!: Phaser.GameObjects.Rectangle;
     private platforms!: Phaser.Physics.Arcade.StaticGroup;
@@ -138,15 +153,24 @@ export default class GameScene extends Phaser.Scene
         right: Phaser.Input.Keyboard.Key;
     };
 
+    // QWERTY : WASD (seulement W et A diffèrent de ZQSD)
+    private altKeys!: {
+        up: Phaser.Input.Keyboard.Key;
+        left: Phaser.Input.Keyboard.Key;
+    };
+
     // Flèches directionnelles
     private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
 
     // Touche de dash : SHIFT
     private dashKey!: Phaser.Input.Keyboard.Key;
 
-    constructor()
+    constructor(playerId: number, onResultSaved: () => void)
+    constructor(playerId: number, onResultSaved: () => void)
     {
         super('GameScene');
+        this.playerId = playerId;
+        this.onResultSaved = onResultSaved;
     }
 
     preload()
@@ -163,6 +187,18 @@ export default class GameScene extends Phaser.Scene
 
     create()
     {
+        this.matchIdPromise = this.createMatch().catch((error: unknown) => {
+            this.matchStartError = error instanceof Error ? error.message : 'Could not start match.';
+            console.error('Could not start the match', error);
+            return null;
+        });
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            if (!this.hasFinished)
+            {
+                void this.cancelMatch();
+            }
+        });
+
         const map = map_gen();
         const worldWidth = map[0].length * TILE;
         const worldHeight = map.length * TILE;
@@ -194,6 +230,7 @@ export default class GameScene extends Phaser.Scene
             isFastFalling:
                 this.canFastFall &&
                 (this.keys.down.isDown || this.cursors.down.isDown),
+            isGliding: this.isGliding,   // <- nouveau
             hasDoubleJump: this.has_double_jump,
             hasFinished: this.hasFinished
         }));
@@ -253,6 +290,12 @@ export default class GameScene extends Phaser.Scene
             down: Phaser.Input.Keyboard.KeyCodes.S,
             right: Phaser.Input.Keyboard.KeyCodes.D
         }) as typeof this.keys;
+
+        // QWERTY : W et A
+        this.altKeys = this.input.keyboard!.addKeys({
+            up: Phaser.Input.Keyboard.KeyCodes.W,
+            left: Phaser.Input.Keyboard.KeyCodes.A
+        }) as typeof this.altKeys;
 
         // Flèches directionnelles
         this.cursors = this.input.keyboard!.createCursorKeys();
@@ -501,7 +544,7 @@ export default class GameScene extends Phaser.Scene
 
         // Horizontal movement : ZQSD OU flèches
         const right = this.keys.right.isDown || this.cursors.right.isDown;
-        const left = this.keys.left.isDown || this.cursors.left.isDown;
+        const left = this.keys.left.isDown || this.altKeys.left.isDown || this.cursors.left.isDown;
 
         // Mémorisation de la direction
         if (right && !left)
@@ -549,9 +592,10 @@ export default class GameScene extends Phaser.Scene
 
         // Jump buffer : Z OU flèche du haut OU ESPACE
         if (
-            Phaser.Input.Keyboard.JustDown(this.keys.up) ||
-            Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
-            Phaser.Input.Keyboard.JustDown(this.cursors.space)
+        Phaser.Input.Keyboard.JustDown(this.keys.up) ||
+        Phaser.Input.Keyboard.JustDown(this.altKeys.up) ||
+        Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
+        Phaser.Input.Keyboard.JustDown(this.cursors.space)
         )
         {
             this.jumpBufferTimer = this.jumpBufferTime;
@@ -570,7 +614,7 @@ export default class GameScene extends Phaser.Scene
             this.jumpStartY = body.y;
             this.canFastFall = false;
 
-            body.setVelocityY(-450);
+            body.setVelocityY(-this.jumpSpeed)
 
             this.coyoteTimer = 0;
             this.jumpBufferTimer = 0;
@@ -587,17 +631,23 @@ export default class GameScene extends Phaser.Scene
             this.jumpStartY = body.y;
             this.canFastFall = false;
 
-            body.setVelocityY(-450);
+            body.setVelocityY(-this.jumpSpeed)
 
             this.has_double_jump = false;
             this.jumpBufferTimer = 0;
         }
 
-        // Glide
+        // Glide : Z OU flèche du haut OU ESPACE (maintenu)
+        const glideHeld =
+            this.keys.up.isDown ||
+            this.altKeys.up.isDown ||
+            this.cursors.up.isDown ||
+            this.cursors.space.isDown;
+
         this.isGliding =
             !this.isDashing &&
             !body.onFloor() &&
-            this.cursors.space.isDown;
+            glideHeld;
 
         if (this.isGliding && body.velocity.y > 0)
         {
@@ -610,7 +660,7 @@ export default class GameScene extends Phaser.Scene
         if (!this.isDashing && !this.canFastFall)
         {
             const jumpHeight = this.jumpStartY - body.y;
-            const maxJumpHeight = (450 * 450) / (2 * 1500);
+            const maxJumpHeight = (this.jumpSpeed * this.jumpSpeed) / (2 * 1500);
 
             if (jumpHeight >= maxJumpHeight * this.fastFallStartRatio)
             {
@@ -621,7 +671,9 @@ export default class GameScene extends Phaser.Scene
         // Application du Fast Fall
         if (!this.isDashing)
         {
-            if (this.canFastFall && (this.keys.down.isDown || this.cursors.down.isDown))
+            const downHeld = this.keys.down.isDown || this.cursors.down.isDown;
+
+            if (this.canFastFall && downHeld && !this.isGliding)
             {
                 body.setAccelerationY(this.fastFallAcceleration);
             }
@@ -712,5 +764,116 @@ export default class GameScene extends Phaser.Scene
         .setOrigin(0.5)
         .setScrollFactor(0)
         .setDepth(1001);
+
+        void this.recordMatchResult();
+    }
+
+    private async recordMatchResult()
+    {
+        const statusText = this.add.text(
+            this.cameras.main.width / 2,
+            155,
+            'Saving result...',
+            {
+                fontSize: '20px',
+                color: '#ffffff',
+                fontStyle: 'bold',
+                stroke: '#171923',
+                strokeThickness: 4
+            }
+        )
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(1001);
+
+        try
+        {
+            if (!this.matchIdPromise)
+            {
+                throw new Error('Match was not initialized.');
+            }
+            const matchId = await this.matchIdPromise;
+            if (matchId === null)
+            {
+                throw new Error(this.matchStartError ?? 'Could not start match.');
+            }
+
+            const response = await fetch(`/api/match_history/${matchId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    finished_at: new Date().toISOString(),
+                    status: 'FINISHED',
+                    players: [{ id: this.playerId, is_winner: true }]
+                })
+            });
+            if (!response.ok)
+            {
+                throw new Error(`Request failed (HTTP ${response.status}).`);
+            }
+            statusText.setText('Result saved');
+            this.onResultSaved();
+        }
+        catch (error)
+        {
+            console.error('Could not save the completed match result', error);
+            const detail = error instanceof Error ? error.message : 'Unknown error';
+            statusText.setText(`Could not save result: ${detail}`);
+            statusText.setColor('#ff8888');
+        }
+
+    }
+
+    private async createMatch(): Promise<number>
+    {
+        const response = await fetch('/api/match_history', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ gamemode: 'CLASSIC' })
+        });
+        if (!response.ok)
+        {
+            throw new Error(`Could not start match (HTTP ${response.status}).`);
+        }
+
+        const result: unknown = await response.json();
+        if (!isMatchStartResponse(result))
+        {
+            throw new Error('The server returned an unexpected match.');
+        }
+        return result.id;
+    }
+
+    private async cancelMatch()
+    {
+        if (!this.matchIdPromise)
+        {
+            return;
+        }
+        const matchId = await this.matchIdPromise;
+        if (matchId === null)
+        {
+            return;
+        }
+
+        try
+        {
+            const response = await fetch(`/api/match_history/${matchId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    finished_at: new Date().toISOString(),
+                    status: 'CANCELED'
+                })
+            });
+            if (!response.ok)
+            {
+                throw new Error(`Could not cancel match (HTTP ${response.status}).`);
+            }
+        }
+        catch (error)
+        {
+            console.error('Could not cancel the unfinished match', error);
+        }
     }
 }

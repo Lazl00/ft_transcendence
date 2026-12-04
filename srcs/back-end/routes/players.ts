@@ -123,6 +123,40 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
         }
     });
 
+    // DELETE the player's custom avatar and go back to the default one
+    // Only uploaded avatars (under UPLOAD_URL_PREFIX) can be deleted, default avatars are refused with 409
+    app.delete<{ Params: { id: number } }>('/players/:id/avatar', { schema: playerParamsSchema }, async (req, reply) => {
+        try {
+            const { player, oldPath } = await app.pg.transact(async (client) => {
+                const { rows: [old] } = await client.query(
+                    'SELECT avatar_path FROM players WHERE id = $1 FOR UPDATE', [req.params.id]);
+                if (!old) throw { statusCode: 404, message: 'Player not found' };
+                if (!(old.avatar_path as string).startsWith(UPLOAD_URL_PREFIX))
+                    throw { statusCode: 409, message: 'Current avatar is a default avatar and cannot be deleted' };
+
+                // DEFAULT resets avatar_path to the column default from initdb.sql
+                const { rows: [player] } = await client.query(
+                    `UPDATE players SET avatar_path = DEFAULT WHERE id = $1
+                     RETURNING id, username, level, xp, money, wins, losses, winrate, avatar_path`,
+                    [req.params.id]
+                );
+                return { player, oldPath: old.avatar_path as string };
+            });
+
+            // The file is removed only once the player no longer points to it
+            await unlink(path.join(UPLOAD_DIR, path.basename(oldPath))).catch((err: any) => {
+                if (err.code !== 'ENOENT') req.log.warn(err, 'Could not delete old avatar');
+            });
+            return (player);
+        } catch (err: any) {
+            if (err.statusCode === 404)
+                return (reply.code(404).send({ statusCode: 404, error: 'Not Found', message: err.message }));
+            if (err.statusCode === 409)
+                return (reply.code(409).send({ statusCode: 409, error: 'Conflict', message: err.message }));
+            throw err;
+        }
+    });
+
     // GET user friendlist (Friends, invite sent, invite received)
     app.get<{ Params: { id: number } }>('/players/:id/friends', { schema: playerParamsSchema }, async (req, reply) => {
 

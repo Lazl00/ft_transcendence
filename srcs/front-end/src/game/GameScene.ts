@@ -178,6 +178,18 @@ export default class GameScene extends Phaser.Scene
         }
     }
 
+    preload()
+    {
+        this.load.image('konami', 'terces.png');
+        this.load.audio('konamiSound', 'terces.wav');
+        PlayerAnimator.preload(this);
+
+        for (const [key, url] of Object.entries(tileTextures))
+        {
+            this.load.image(key, url);
+        }
+    }
+
     create()
     {
         this.matchIdPromise = this.createMatch().catch((error: unknown) => {
@@ -285,11 +297,6 @@ export default class GameScene extends Phaser.Scene
             this.timerText.style.update(true);
         });
 
-        // Redessine le chrono une fois la police chargée
-        document.fonts.load(`24px ${PIXEL_FONT}`).then(() => {
-            this.timerText.style.update(true);
-        });
-
         // Controls
 
         // AZERTY : ZQSD
@@ -307,32 +314,6 @@ export default class GameScene extends Phaser.Scene
         this.dashKey = this.input.keyboard!.addKey(
             Phaser.Input.Keyboard.KeyCodes.SHIFT
         );
-
-                // Konami code
-        this.konamiInput = [];
-        this.konamiImage = undefined;
-
-        this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
-            // Ignore la répétition quand une touche reste enfoncée
-            if (event.repeat)
-            {
-                return;
-            }
-
-            // Garde seulement les dernières touches tapées
-            this.konamiInput.push(event.key.toLowerCase());
-
-            if (this.konamiInput.length > KONAMI_CODE.length)
-            {
-                this.konamiInput.shift();
-            }
-
-            if (KONAMI_CODE.every((key, i) => this.konamiInput[i] === key))
-            {
-                this.konamiInput = [];
-                this.triggerKonami();
-            }
-        });
 
                 // Konami code
         this.konamiInput = [];
@@ -506,7 +487,6 @@ export default class GameScene extends Phaser.Scene
         this.canFastFall = false;
         this.has_double_jump = true;
         this.has_air_dash = true;
-        this.facingDirection = 1;
         this.facingDirection = 1;
 
         this.cameras.main.centerOn(this.startX, this.startY);

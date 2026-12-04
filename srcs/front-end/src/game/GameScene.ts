@@ -99,6 +99,7 @@ export default class GameScene extends Phaser.Scene
 
     private coyoteTime = 100;
     private jumpBufferTime = 120;
+    private jumpSpeed = 510;
 
     private isGliding: boolean = false;
     private glideSpeed: number = 100;
@@ -150,6 +151,12 @@ export default class GameScene extends Phaser.Scene
         down: Phaser.Input.Keyboard.Key;
         left: Phaser.Input.Keyboard.Key;
         right: Phaser.Input.Keyboard.Key;
+    };
+
+    // QWERTY : WASD (seulement W et A diffèrent de ZQSD)
+    private altKeys!: {
+        up: Phaser.Input.Keyboard.Key;
+        left: Phaser.Input.Keyboard.Key;
     };
 
     // Flèches directionnelles
@@ -223,6 +230,7 @@ export default class GameScene extends Phaser.Scene
             isFastFalling:
                 this.canFastFall &&
                 (this.keys.down.isDown || this.cursors.down.isDown),
+            isGliding: this.isGliding,   // <- nouveau
             hasDoubleJump: this.has_double_jump,
             hasFinished: this.hasFinished
         }));
@@ -282,6 +290,12 @@ export default class GameScene extends Phaser.Scene
             down: Phaser.Input.Keyboard.KeyCodes.S,
             right: Phaser.Input.Keyboard.KeyCodes.D
         }) as typeof this.keys;
+
+        // QWERTY : W et A
+        this.altKeys = this.input.keyboard!.addKeys({
+            up: Phaser.Input.Keyboard.KeyCodes.W,
+            left: Phaser.Input.Keyboard.KeyCodes.A
+        }) as typeof this.altKeys;
 
         // Flèches directionnelles
         this.cursors = this.input.keyboard!.createCursorKeys();
@@ -530,7 +544,7 @@ export default class GameScene extends Phaser.Scene
 
         // Horizontal movement : ZQSD OU flèches
         const right = this.keys.right.isDown || this.cursors.right.isDown;
-        const left = this.keys.left.isDown || this.cursors.left.isDown;
+        const left = this.keys.left.isDown || this.altKeys.left.isDown || this.cursors.left.isDown;
 
         // Mémorisation de la direction
         if (right && !left)
@@ -578,9 +592,10 @@ export default class GameScene extends Phaser.Scene
 
         // Jump buffer : Z OU flèche du haut OU ESPACE
         if (
-            Phaser.Input.Keyboard.JustDown(this.keys.up) ||
-            Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
-            Phaser.Input.Keyboard.JustDown(this.cursors.space)
+        Phaser.Input.Keyboard.JustDown(this.keys.up) ||
+        Phaser.Input.Keyboard.JustDown(this.altKeys.up) ||
+        Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
+        Phaser.Input.Keyboard.JustDown(this.cursors.space)
         )
         {
             this.jumpBufferTimer = this.jumpBufferTime;
@@ -599,7 +614,7 @@ export default class GameScene extends Phaser.Scene
             this.jumpStartY = body.y;
             this.canFastFall = false;
 
-            body.setVelocityY(-450);
+            body.setVelocityY(-this.jumpSpeed)
 
             this.coyoteTimer = 0;
             this.jumpBufferTimer = 0;
@@ -616,17 +631,23 @@ export default class GameScene extends Phaser.Scene
             this.jumpStartY = body.y;
             this.canFastFall = false;
 
-            body.setVelocityY(-450);
+            body.setVelocityY(-this.jumpSpeed)
 
             this.has_double_jump = false;
             this.jumpBufferTimer = 0;
         }
 
-        // Glide
+        // Glide : Z OU flèche du haut OU ESPACE (maintenu)
+        const glideHeld =
+            this.keys.up.isDown ||
+            this.altKeys.up.isDown ||
+            this.cursors.up.isDown ||
+            this.cursors.space.isDown;
+
         this.isGliding =
             !this.isDashing &&
             !body.onFloor() &&
-            this.cursors.space.isDown;
+            glideHeld;
 
         if (this.isGliding && body.velocity.y > 0)
         {
@@ -639,7 +660,7 @@ export default class GameScene extends Phaser.Scene
         if (!this.isDashing && !this.canFastFall)
         {
             const jumpHeight = this.jumpStartY - body.y;
-            const maxJumpHeight = (450 * 450) / (2 * 1500);
+            const maxJumpHeight = (this.jumpSpeed * this.jumpSpeed) / (2 * 1500);
 
             if (jumpHeight >= maxJumpHeight * this.fastFallStartRatio)
             {

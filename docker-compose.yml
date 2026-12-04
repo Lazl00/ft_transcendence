@@ -1,10 +1,12 @@
-version: '3.8'
+# version: '3.8'
 
 services:
   nginx:
     build: ./srcs/front-end
     container_name: nginx
     restart: unless-stopped
+    depends_on:
+      - back-end
     ports:
       - "8080:443"
     networks:
@@ -24,8 +26,26 @@ services:
       - postgresql_data:/var/lib/postgresql/data
       - ./srcs/back-end/postgresql:/docker-entrypoint-initdb.d:ro
 
+  back-end:
+    build: ./srcs/back-end
+    restart: unless-stopped
+    container_name: back-end
+    environment:
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+    depends_on:
+      - database
+    ports:
+      - "3000:3000"
+    networks:
+      - internal-network
+    volumes:
+      - avatars_data:/app/avatars/uploads
+
 volumes:
   postgresql_data:
+  avatars_data:
 
 networks:
   internal-network:

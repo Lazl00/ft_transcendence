@@ -1,69 +1,80 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
+import Game from './Game';
 import './HomePage.css';
-import ColorGrid, { placeholderMap } from './ColorGrid';
+//import ColorGrid, { placeholderMap } from './ColorGrid';
+import MainMenuPage from './MainMenuPage';
+import StatsPage from './StatsPage';
+import type { Screen } from './PageTypes';
+import ShopPage from './ShopPage';
+import type { PlayerSession } from './PlayerSession';
+import ProfilePage from './ProfilePage';
 
 // The HomePage component manages the navigation between different screens of the game.
-function HomePage() {
-    // Defining the types for the different screens in the game
-    type Screen = 'menu' | 'new-game' | 'join-game' | 'stats' | 'shop';
+interface HomePageProps {
+    player: PlayerSession;
+    onLogout: () => void;
+}
 
-    // State to keep track of the current screen
-    const [screen, setScreen] = useState<Screen>('menu');
+function HomePage({ player, onLogout }: HomePageProps) {
+    const [currentView, setCurrentView] = useState<Screen>('menu');
+    const [balanceRefreshKey, setCounter] = useState(0); // Dummy state to force re-render when needed
 
-    // Handlers to switch between different screens
-    const handleNewGame = () => setScreen('new-game');
-    const handleJoinGame = () => setScreen('join-game');
-    const handleViewStats = () => setScreen('stats');
-    const handleShop = () => setScreen('shop');
+    const onResultSaved = useCallback(() => setCounter((prev) => prev + 1), []); // Function to force re-render
 
     // Function to render the appropriate screen based on the current state
     const renderScreen = () => {
-        switch (screen) {
+        // Pass the same selected player into each screen that shows player-specific information.
+        switch (currentView) {
             case 'menu':
-                return <nav className="home-menu">
-                            <button className="menu-button" onClick={handleNewGame}>New game</button>
-                            <button className="menu-button" onClick={handleJoinGame}>Join game</button>
-                            <button className="menu-button" onClick={handleViewStats}>View stats</button>
-                            <button className="menu-button" onClick={handleShop}>Shop</button>
-                        </nav>;
+                return <>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                </>;
             case 'new-game':
                 return <>
-                    <ColorGrid map={placeholderMap} />
-                    <button className="menu-button back-button" onClick={() => setScreen('menu')}>
-                        Back
-                    </button>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                    {/* <ColorGrid map={placeholderMap} /> */}
+					<Game playerId={player.id} onResultSaved={onResultSaved} />
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>;
                 </>;
-            case 'join-game':
+            case 'replay':
                 return <>
-                    <h2>Join Game Screen</h2>
-                    <button className="menu-button back-button" onClick={() => setScreen('menu')}>
-                        Back
-                    </button>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                    <h2>Replay</h2>
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                </>;
+            case 'achievement':
+                return <>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                    <h2>Achievements</h2>
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'stats':
                 return <>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
                     <h2>Stats Screen</h2>
-                    <button className="menu-button back-button" onClick={() => setScreen('menu')}>
-                        Back
-                    </button>
+                    <StatsPage player={player} />
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'shop':
                 return <>
-                    <h2>Shop Screen</h2>
-                    <button className="menu-button back-button" onClick={() => setScreen('menu')}>
-                            Back
-                    </button>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                    <ShopPage />
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                </>;
+            case 'profile':
+                return <>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                    <ProfilePage player={player} />
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             default:
-                return null;
+                return <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />;
         }
     };
 
     // Rendering the HomePage component with the current screen and title
     return (
-        <div className="home">
-            {screen === 'menu' && <h1 className="home-title">Transcendence</h1>}
-
+        <div className="home-page">
             {renderScreen()}
         </div>
     );

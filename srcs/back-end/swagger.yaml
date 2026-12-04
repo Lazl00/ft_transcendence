@@ -1,0 +1,934 @@
+openapi: 3.1.0
+
+info:
+  title: ft_transcendence API
+  version: 1.0.0
+  description: Back-end API for ft_transcendence (Fastify + PostgreSQL).
+
+servers:
+  - url: http://localhost:3000
+    description: Local (direct to the back-end container)
+
+tags:
+  - name: Players
+    description: Player profiles and per-player data
+  - name: Shop
+    description: Shop items
+  - name: Achievements
+    description: Achievements
+  - name: Matches
+    description: Match history
+
+paths:
+  /api/players:
+    get:
+      tags: [Players]
+      summary: List all players
+      operationId: getPlayers
+      responses:
+        '200':
+          description: Array of players
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Player'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Players]
+      summary: Create a new player
+      description: Only the username is set. level, xp, money and avatar_path take their database defaults.
+      operationId: createPlayer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPlayer'
+      responses:
+        '201':
+          description: The created player
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Username already taken
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 409
+                error: Conflict
+                message: Username already taken
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/players/{id}:
+    get:
+      tags: [Players]
+      summary: Get a single player profile
+      operationId: getPlayer
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: The player
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Players]
+      summary: Update a player profile
+      description: >
+        Only the username can be edited for now.
+        The avatar can't be changed here, use PUT /api/players/{id}/avatar.
+      operationId: updatePlayer
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlayer'
+      responses:
+        '200':
+          description: The updated player
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '400':
+          description: Invalid id or body (missing username, wrong type, out of range)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 400
+                code: FST_ERR_VALIDATION
+                error: Bad Request
+                message: body must have required property 'username'
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '409':
+          description: The username is already used by another player
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 409
+                error: Conflict
+                message: Username already taken
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/players/{id}/avatar:
+    put:
+      tags: [Players]
+      summary: Upload a new player avatar
+      description: >
+        Sends one image file as multipart/form-data (PNG, JPEG or WEBP, 2 MB max).
+        The type is checked on the file content, not on its name or Content-Type.
+        The server stores it under a generated name, sets avatar_path to its URL
+        and deletes the player's previous uploaded avatar (default avatars are kept).
+      operationId: uploadPlayerAvatar
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PNG, JPEG or WEBP image, 2 MB max
+      responses:
+        '200':
+          description: The player with its new avatar_path
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+              example:
+                id: 1
+                username: Alice
+                level: 7
+                xp: 1200
+                money: 1532
+                wins: 12
+                losses: 8
+                winrate: 0.6
+                avatar_path: /avatars/uploads/1-3f2b8c1e-9a4d-4e7b-8f0a-2c6d1e5b7a90.png
+        '400':
+          description: Invalid id, or no file in the request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 400
+                error: Bad Request
+                message: No file uploaded
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '406':
+          description: The request is not multipart/form-data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 406
+                code: FST_INVALID_MULTIPART_CONTENT_TYPE
+                error: Not Acceptable
+                message: the request is not multipart
+        '413':
+          description: The file is bigger than 2 MB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 413
+                error: Payload Too Large
+                message: Avatar must be 2 MB or less
+        '415':
+          description: The file is not a PNG, JPEG or WEBP image
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 415
+                error: Unsupported Media Type
+                message: Avatar must be a PNG, JPEG or WEBP image
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/players/{id}/inventory:
+    get:
+      tags: [Players]
+      summary: List the items a player owns
+      description: Most recently acquired first. A player with no items gets an empty array.
+      operationId: getPlayerInventory
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Array of owned items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InventoryItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Players, Shop]
+      summary: Buy a shop item for a player
+      description: >
+        Takes the item's price from the player's money and adds the item to their inventory.
+        Runs in a single transaction: nothing changes if any step fails.
+      operationId: buyItem
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuyItem'
+      responses:
+        '201':
+          description: The bought item and the player's remaining money
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Purchase'
+        '400':
+          description: Invalid id or body, or the player does not have enough money
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                notEnoughMoney:
+                  value:
+                    statusCode: 400
+                    error: Bad Request
+                    message: Not enough money
+                validation:
+                  value:
+                    statusCode: 400
+                    code: FST_ERR_VALIDATION
+                    error: Bad Request
+                    message: body must have required property 'itemID'
+        '404':
+          description: The player or the item does not exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 404
+                error: Not Found
+                message: Item not found
+        '409':
+          description: The player already owns this item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 409
+                error: Conflict
+                message: Item already owned
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/players/{id}/friends:
+    get:
+      tags: [Players]
+      summary: List a player's friends and pending invites
+      description: >
+        Returns accepted friends, invites the player sent and invites the player received.
+        Each entry describes the other player. Use `invite_status` and `sent_by_me` to tell them apart.
+      operationId: getPlayerFriends
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Array of friends and invites
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Friend'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/players/{id}/achievements:
+    get:
+      tags: [Players, Achievements]
+      summary: List a player's unlocked achievements
+      description: Most recently unlocked first. A player with no achievements gets an empty array.
+      operationId: getPlayerAchievements
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Array of unlocked achievements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UnlockedAchievement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Players, Achievements]
+      summary: Unlock an achievement for a player
+      operationId: unlockPlayerAchievement
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnlockAchievement'
+      responses:
+        '201':
+          description: The unlock record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerAchievement'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          description: The player or the achievement does not exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 404
+                error: Not Found
+                message: Player or achievement not found
+        '409':
+          description: The player already has this achievement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 409
+                error: Conflict
+                message: Achievement already unlocked
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/players/{id}/matches:
+    get:
+      tags: [Players, Matches]
+      summary: List a player's match history
+      description: Most recently finished first. A player with no matches gets an empty array.
+      operationId: getPlayerMatches
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Array of the player's matches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlayerMatch'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/shop:
+    get:
+      tags: [Shop]
+      summary: List all shop items
+      operationId: getShopItems
+      responses:
+        '200':
+          description: Array of shop items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShopItem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Shop]
+      summary: Add a new shop item
+      operationId: createShopItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewShopItem'
+      responses:
+        '201':
+          description: The created item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopItem'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Item name already used
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 409
+                error: Conflict
+                message: Item name already used
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/achievements:
+    get:
+      tags: [Achievements]
+      summary: List all achievements
+      operationId: getAchievements
+      responses:
+        '200':
+          description: Array of achievements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Achievement'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Achievements]
+      summary: Add a new achievement
+      operationId: createAchievement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAchievement'
+      responses:
+        '201':
+          description: The created achievement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Achievement'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Achievement name already used
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 409
+                error: Conflict
+                message: Achievement name already used
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/matches:
+    get:
+      tags: [Matches]
+      summary: List all matches played
+      operationId: getMatches
+      responses:
+        '200':
+          description: Array of matches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Match'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/match_history:
+    post:
+      tags: [Matches]
+      summary: Start a new match
+      description: The match is created with status STARTED, started_at set to now and finished_at null.
+      operationId: createMatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewMatch'
+      responses:
+        '201':
+          description: The created match
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Match'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/match_history/{id}:
+    patch:
+      tags: [Matches]
+      summary: Close a match and update the players stats
+      description: |
+        Runs in a single transaction: either everything is saved or nothing is.
+        Only a STARTED match can be closed, so a retried request can't give rewards twice.
+        - FINISHED: players are added to the match history and get xp/money rewards
+          (win: 100 xp / 50 money, loss: 25 xp / 10 money), and their wins/losses/winrate are updated.
+        - ABANDONED: players are added to the match history, no rewards.
+          Players sent with `left: true` get a loss; the players who stayed get no win and no loss.
+        - CANCELED: only the match is closed; `players` must not be sent.
+      operationId: updateMatch
+      parameters:
+        - $ref: '#/components/parameters/MatchIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMatch'
+      responses:
+        '200':
+          description: The closed match and each player's updated stats
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchResult'
+        '400':
+          description: Invalid id or body, finished_at is before started_at, or a player is listed twice
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                beforeStart:
+                  value:
+                    statusCode: 400
+                    error: Bad Request
+                    message: finished_at must be after started_at
+                duplicatePlayer:
+                  value:
+                    statusCode: 400
+                    error: Bad Request
+                    message: Duplicate player in match
+                validation:
+                  value:
+                    statusCode: 400
+                    code: FST_ERR_VALIDATION
+                    error: Bad Request
+                    message: body/status must be equal to one of the allowed values
+        '404':
+          description: No match with this id, or one of the players doesn't exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                match:
+                  value:
+                    statusCode: 404
+                    error: Not Found
+                    message: Match not found
+                player:
+                  value:
+                    statusCode: 404
+                    error: Not Found
+                    message: Player not found
+        '409':
+          description: The match is not STARTED anymore
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 409
+                error: Conflict
+                message: Match already ended
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    IdPath:
+      name: id
+      in: path
+      required: true
+      description: Player id
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    MatchIdPath:
+      name: id
+      in: path
+      required: true
+      description: Match id
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+
+  responses:
+    BadRequest:
+      description: Invalid id (not an integer, or out of range)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            statusCode: 400
+            code: FST_ERR_VALIDATION
+            error: Bad Request
+            message: params/id must be integer
+    ValidationError:
+      description: Invalid id or request body (invalid JSON, missing field, wrong type, out of range)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            statusCode: 400
+            code: FST_ERR_VALIDATION
+            error: Bad Request
+            message: body must have required property 'username'
+    PlayerNotFound:
+      description: No player with this id
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            statusCode: 404
+            error: Not Found
+            message: Player not found
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            statusCode: 500
+            error: Internal Server Error
+            message: Internal Server Error
+
+  schemas:
+    Error:
+      type: object
+      required: [statusCode, error, message]
+      properties:
+        statusCode: { type: integer, example: 404 }
+        code:       { type: string, description: Fastify error code (validation errors only), example: FST_ERR_VALIDATION }
+        error:      { type: string, description: HTTP status name, example: Not Found }
+        message:    { type: string, example: Player not found }
+
+    Player:
+      type: object
+      required: [id, username, level, xp, money, wins, losses, winrate, avatar_path]
+      properties:
+        id:          { type: integer, example: 1 }
+        username:    { type: string, maxLength: 32, example: Alice }
+        level:       { type: integer, example: 7 }
+        xp:          { type: integer, example: 1200 }
+        money:       { type: integer, minimum: 0, example: 1532 }
+        wins:        { type: integer, minimum: 0, example: 12 }
+        losses:      { type: integer, minimum: 0, example: 8 }
+        winrate:     { type: number, format: double, minimum: 0, maximum: 1, description: wins / (wins + losses), 0 if no games, example: 0.6 }
+        avatar_path:
+          type: string
+          maxLength: 255
+          description: URL of the avatar image, served by the back-end (e.g. http://localhost:3000/avatars/defaults/default1.png)
+          example: /avatars/defaults/default1.png
+
+    NewPlayer:
+      type: object
+      required: [username]
+      additionalProperties: false
+      properties:
+        username: { type: string, minLength: 1, maxLength: 32, example: Alice }
+
+    UpdatePlayer:
+      type: object
+      required: [username]
+      additionalProperties: false
+      properties:
+        username: { type: string, minLength: 1, maxLength: 32, example: Bob }
+
+    Friend:
+      type: object
+      description: The other player in a friendship or invite
+      required: [id, username, level, avatar_path, invite_status, sent_by_me]
+      properties:
+        id:            { type: integer, example: 2 }
+        username:      { type: string, maxLength: 32, example: Bob }
+        level:         { type: integer, example: 4 }
+        avatar_path:   { type: string, maxLength: 255, example: /avatars/defaults/default2.png }
+        invite_status: { type: string, enum: [pending, accepted], example: accepted }
+        sent_by_me:    { type: boolean, description: True if the requested player sent the invite, example: true }
+
+    ShopItem:
+      type: object
+      required: [id, name, type, price, asset_path]
+      properties:
+        id:         { type: integer, example: 1 }
+        name:       { type: string, maxLength: 64, example: Dash electrique }
+        type:       { type: string, enum: [SKIN, ANIMATION, EMOTE, BANNER], example: ANIMATION }
+        price:      { type: integer, minimum: 0, example: 500 }
+        asset_path: { type: string, maxLength: 255, example: /animation/dashelectrique }
+
+    NewShopItem:
+      type: object
+      required: [name, type, price, asset_path]
+      additionalProperties: false
+      properties:
+        name:       { type: string, minLength: 1, maxLength: 64, example: Dash electrique }
+        type:       { type: string, enum: [SKIN, ANIMATION, EMOTE, BANNER], example: ANIMATION }
+        price:      { type: integer, minimum: 0, maximum: 999999, example: 500 }
+        asset_path: { type: string, minLength: 1, maxLength: 255, example: /animation/dashelectrique }
+
+    BuyItem:
+      type: object
+      required: [itemID]
+      additionalProperties: false
+      properties:
+        itemID: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
+
+    Purchase:
+      type: object
+      required: [id, price, money_left]
+      properties:
+        id:         { type: integer, description: The bought item's id, example: 1 }
+        price:      { type: integer, minimum: 0, example: 500 }
+        money_left: { type: integer, minimum: 0, description: The player's money after the purchase, example: 1032 }
+
+    InventoryItem:
+      description: A shop item owned by the player
+      allOf:
+        - $ref: '#/components/schemas/ShopItem'
+        - type: object
+          required: [acquired_at]
+          properties:
+            acquired_at: { type: string, format: date-time }
+
+    Achievement:
+      type: object
+      required: [id, name, unlock_condition]
+      properties:
+        id:               { type: integer, example: 1 }
+        name:             { type: string, maxLength: 64, example: First win }
+        unlock_condition: { type: string, maxLength: 255, example: Win your first match }
+
+    NewAchievement:
+      type: object
+      required: [name, unlock_condition]
+      additionalProperties: false
+      properties:
+        name:             { type: string, minLength: 1, maxLength: 64, example: First win }
+        unlock_condition: { type: string, minLength: 1, maxLength: 255, example: Win your first match }
+
+    UnlockAchievement:
+      type: object
+      required: [achievementID]
+      additionalProperties: false
+      properties:
+        achievementID: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
+
+    PlayerAchievement:
+      type: object
+      description: A row of players_achievements, returned when an achievement is unlocked
+      required: [player_id, achievement_id, acquired_at]
+      properties:
+        player_id:      { type: integer, example: 1 }
+        achievement_id: { type: integer, example: 1 }
+        acquired_at:    { type: string, format: date-time }
+
+    UnlockedAchievement:
+      description: An achievement the player has unlocked
+      allOf:
+        - $ref: '#/components/schemas/Achievement'
+        - type: object
+          required: [acquired_at]
+          properties:
+            acquired_at: { type: string, format: date-time }
+
+    Match:
+      type: object
+      required: [id, gamemode, status, started_at, finished_at]
+      properties:
+        id:          { type: integer, example: 1 }
+        gamemode:    { type: string, enum: [CLASSIC], example: CLASSIC }
+        status:      { type: string, enum: [STARTED, FINISHED, ABANDONED, CANCELED], example: FINISHED }
+        started_at:  { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time, description: Null while the match is STARTED }
+
+    NewMatch:
+      type: object
+      required: [gamemode]
+      additionalProperties: false
+      properties:
+        gamemode: { type: string, enum: [CLASSIC], example: CLASSIC }
+
+    UpdateMatch:
+      type: object
+      required: [finished_at, status]
+      additionalProperties: false
+      description: |
+        `players` is required for FINISHED and ABANDONED, and not allowed for CANCELED.
+        An ABANDONED match needs at least one player with `left: true`; a FINISHED match can't have any.
+      properties:
+        finished_at: { type: string, format: date-time, example: '2026-11-24T18:30:00Z' }
+        status:      { type: string, enum: [FINISHED, ABANDONED, CANCELED], example: FINISHED }
+        players:
+          type: array
+          minItems: 2
+          maxItems: 4
+          items:
+            type: object
+            required: [id, is_winner]
+            additionalProperties: false
+            properties:
+              id:        { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
+              is_winner: { type: boolean, example: true }
+              left:      { type: boolean, default: false, description: The player quit the match (ABANDONED only), example: false }
+          example:
+            - { id: 1, is_winner: true }
+            - { id: 2, is_winner: false }
+      if:
+        properties: { status: { const: CANCELED } }
+      then:
+        not: { required: [players] }
+      else:
+        required: [players]
+
+    MatchResult:
+      description: The closed match, with each player's stats after the update (empty for CANCELED)
+      allOf:
+        - $ref: '#/components/schemas/Match'
+        - type: object
+          required: [players]
+          properties:
+            players:
+              type: array
+              items:
+                type: object
+                required: [id, is_winner, xp, money, wins, losses, winrate, xp_gained, money_gained]
+                properties:
+                  id:           { type: integer, example: 1 }
+                  is_winner:    { type: boolean, example: true }
+                  xp:           { type: integer, description: Total xp after the match, example: 1200 }
+                  money:        { type: integer, description: Total money after the match, example: 350 }
+                  wins:         { type: integer, description: Total wins after the match, example: 12 }
+                  losses:       { type: integer, description: Total losses after the match, example: 8 }
+                  winrate:      { type: number, format: double, description: wins / (wins + losses) after the match, example: 0.6 }
+                  xp_gained:    { type: integer, example: 100 }
+                  money_gained: { type: integer, example: 50 }
+
+    PlayerMatch:
+      type: object
+      description: A match from one player's point of view
+      required: [match_id, is_winner, gamemode, status, started_at, finished_at]
+      properties:
+        match_id:    { type: integer, example: 1 }
+        is_winner:   { type: boolean, example: true }
+        gamemode:    { type: string, enum: [CLASSIC], example: CLASSIC }
+        status:      { type: string, enum: [STARTED, FINISHED, ABANDONED, CANCELED], example: FINISHED }
+        started_at:  { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time, description: Null while the match is STARTED }

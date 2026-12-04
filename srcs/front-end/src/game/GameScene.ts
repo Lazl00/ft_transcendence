@@ -97,12 +97,14 @@ export default class GameScene extends Phaser.Scene
     private konamiInput: string[] = [];
     private konamiImage?: Phaser.GameObjects.Image;
 
+    private walkSpeed = 360;
+
     private coyoteTime = 100;
     private jumpBufferTime = 120;
-    private jumpSpeed = 510;
+    private jumpSpeed = 530;
 
     private isGliding: boolean = false;
-    private glideSpeed: number = 100;
+    private glideSpeed: number = 80;
 
     private dashCooldown = 500;
     private dashDuration = 150;
@@ -578,11 +580,11 @@ export default class GameScene extends Phaser.Scene
         {
             if (right && !left)
             {
-                body.setVelocityX(400);
+                body.setVelocityX(this.walkSpeed);
             }
             else if (left && !right)
             {
-                body.setVelocityX(-400);
+                body.setVelocityX(-this.walkSpeed);
             }
             else
             {

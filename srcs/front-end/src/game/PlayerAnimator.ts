@@ -116,16 +116,9 @@ export default class PlayerAnimator
             return state.velocityX !== 0 ? 'run' : 'idle';
         }
 
+        if (state.isGliding && state.velocityY > 0) return 'glide';
         if (state.isFastFalling) return 'fastFall';
 
-        if (state.isGliding && state.velocityY > 0) return 'glide';
-
-        if (state.velocityY < 0)
-        {
-            return state.hasDoubleJump ? 'jump' : 'doubleJump';
-        }
-
-        return 'fall';
         if (state.velocityY < 0)
         {
             return state.hasDoubleJump ? 'jump' : 'doubleJump';

@@ -223,6 +223,49 @@ paths:
                 message: Avatar must be a PNG, JPEG or WEBP image
         '500':
           $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Players]
+      summary: Delete the player's custom avatar
+      description: >
+        Only works when the current avatar is an uploaded one (under /avatars/uploads/).
+        The uploaded file is deleted and avatar_path goes back to the default avatar.
+        Default avatars can't be deleted.
+      operationId: deletePlayerAvatar
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: The player with avatar_path reset to the default avatar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+              example:
+                id: 1
+                username: Alice
+                level: 7
+                xp: 1200
+                money: 1532
+                wins: 12
+                losses: 8
+                winrate: 0.6
+                avatar_path: /avatars/defaults/default1.png
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '409':
+          description: The current avatar is a default avatar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 409
+                error: Conflict
+                message: Current avatar is a default avatar and cannot be deleted
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /api/players/{id}/inventory:
     get:

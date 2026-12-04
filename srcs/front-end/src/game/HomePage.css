@@ -15,6 +15,32 @@ h2 {
     color: white;
 }
 
+.profile-card {
+    color: white;
+    min-width: min(24rem, 90vw);
+    padding: 1.5rem;
+    background-color: #29344e;
+}
+
+.profile-card dl {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.profile-card dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.profile-card dt {
+    color: rgb(83, 212, 99);
+}
+
+.profile-card dd {
+    margin: 0;
+}
+
 .back-button {
     width: auto;
     height: auto;

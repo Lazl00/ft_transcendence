@@ -7,6 +7,8 @@ interface Achievement {
   unlock_condition: string;
 }
 
+// TODO: fetch acievements unlocked by player and modify the display for those achievements.
+
 function isAchievementList(value: unknown): value is Achievement[] {
   return Array.isArray(value) && value.every((item) =>
     typeof item === 'object'
@@ -67,7 +69,10 @@ function Achievements() {
       <h1>Achievements</h1>
       <ul>
         {achievements.map((achievement) => (
-          <li key={achievement.id}>
+          <li
+            key={achievement.id}
+            className={achievement.id % 3 === 0 ? 'achievement-multiple-of-three' : undefined}
+          >
             <strong>{achievement.name}</strong>: {achievement.unlock_condition}
           </li>
         ))}

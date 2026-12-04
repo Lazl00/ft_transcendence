@@ -27,8 +27,6 @@ const start = async () => {
     try {
         // Make sure the avatar upload folder exists before accepting uploads
         await mkdir(UPLOAD_DIR, { recursive: true });
-        // Make sure the avatar upload folder exists before accepting uploads
-        await mkdir(UPLOAD_DIR, { recursive: true });
         // 0.0.0.0 = listen on all interfaces, required to be reachable from outside the container
         await app.listen({ port: 3000, host: '0.0.0.0' });
     } catch (err) {

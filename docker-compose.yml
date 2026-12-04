@@ -68,11 +68,30 @@ services:
     depends_on:
       - loki
 
+  alloy:
+    image: grafana/alloy:v1.22.0
+    container_name: alloy
+    restart: unless-stopped
+    volumes:
+      - ./srcs/monitoring/alloy-config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+      - /run/user/44517593/podman/podman.sock:/var/run/docker.sock
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - --cluster.enabled=false
+      - /etc/alloy/config.alloy
+    networks:
+      - internal-network
+    depends_on:
+      - loki
 
 volumes:
   postgresql_data:
   loki-data:
   grafana-data:
+  alloy-data:
 
 networks:
   internal-network:

@@ -45,6 +45,7 @@ export function getVariant(map: GameMap, r: number, c: number): string
     if (!left) return 'left';
     if (!right) return 'right';
 
+
     // Entouré des 4 côtés : on liste tous les coins intérieurs (diagonales vides)
     const corners: string[] = [];
     if (!solidAt(map, r + 1, c - 1)) corners.push('tl');

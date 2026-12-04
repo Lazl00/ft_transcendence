@@ -24,6 +24,15 @@ function isMatchStartResponse(value: unknown): value is { id: number }
         && Number.isInteger(value.id)
         && value.id > 0;
 }
+function isMatchStartResponse(value: unknown): value is { id: number }
+{
+    return typeof value === 'object'
+        && value !== null
+        && 'id' in value
+        && typeof value.id === 'number'
+        && Number.isInteger(value.id)
+        && value.id > 0;
+}
 
 // Solid cells of the matrix and their colour
 //  W = border walls / floor, R = roof, G = ground / platforms
@@ -137,6 +146,8 @@ export default class GameScene extends Phaser.Scene
     private matchStartError: string | null = null;
     private readonly playerId: number;
     private readonly onResultSaved: () => void;
+    private matchIdPromise: Promise<number | null> | null = null;
+    private matchStartError: string | null = null;
 
     private player!: Phaser.GameObjects.Rectangle;
     private platforms!: Phaser.Physics.Arcade.StaticGroup;
@@ -181,7 +192,20 @@ export default class GameScene extends Phaser.Scene
     }
 
     create()
+    create()
     {
+        this.matchIdPromise = this.createMatch().catch((error: unknown) => {
+            this.matchStartError = error instanceof Error ? error.message : 'Could not start match.';
+            console.error('Could not start the match', error);
+            return null;
+        });
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            if (!this.hasFinished)
+            {
+                void this.cancelMatch();
+            }
+        });
+
         this.matchIdPromise = this.createMatch().catch((error: unknown) => {
             this.matchStartError = error instanceof Error ? error.message : 'Could not start match.';
             console.error('Could not start the match', error);
@@ -775,53 +799,6 @@ export default class GameScene extends Phaser.Scene
         .setOrigin(0.5)
         .setScrollFactor(0)
         .setDepth(1001);
-
-        void this.recordMatchResult();
-    }
-
-    private async recordMatchResult()
-    {
-        const statusText = this.add.text(
-            this.cameras.main.width / 2,
-            155,
-            'Saving result...',
-            {
-                fontSize: '20px',
-                color: '#ffffff',
-                fontStyle: 'bold',
-                stroke: '#171923',
-                strokeThickness: 4
-            }
-        )
-        .setOrigin(0.5)
-        .setScrollFactor(0)
-        .setDepth(1001);
-
-        try
-        {
-            const response = await fetch(`/api/players/${this.playerId}/matches`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    gamemode: 'CLASSIC',
-                    duration_ms: Math.round(this.elapsedTime),
-                    is_winner: true
-                })
-            });
-            if (!response.ok)
-            {
-                throw new Error(`Request failed (HTTP ${response.status}).`);
-            }
-            statusText.setText('Result saved');
-            this.onResultSaved();
-        }
-        catch (error)
-        {
-            console.error('Could not save the completed match result', error);
-            const detail = error instanceof Error ? error.message : 'Unknown error';
-            statusText.setText(`Could not save result: ${detail}`);
-            statusText.setColor('#ff8888');
-        }
 
         void this.recordMatchResult();
     }

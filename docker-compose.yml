@@ -36,8 +36,6 @@ services:
       DB_NAME: ${DB_NAME}
     depends_on:
       - database
-    ports:
-      - "3000:3000"
     networks:
       - internal-network
     volumes:

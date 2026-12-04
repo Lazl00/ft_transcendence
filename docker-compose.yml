@@ -40,6 +40,8 @@ services:
       - "3000:3000"
     networks:
       - internal-network
+    volumes:
+      - avatars_data:/app/avatars/uploads
 
   loki:
     image: grafana/loki:3.2.0
@@ -92,6 +94,7 @@ volumes:
   loki-data:
   grafana-data:
   alloy-data:
+  avatars_data:
 
 networks:
   internal-network:

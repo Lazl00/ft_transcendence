@@ -4,9 +4,10 @@ export type PlayerState = {
     onFloor: boolean;
     velocityX: number;
     velocityY: number;
-    facing: number; // 1 = droite, -1 = gauche
+    facing: number; // 1 = droite        -1 = gauche
     isDashing: boolean;
     isFastFalling: boolean;
+    isGliding: boolean;   // <- nouveau
     hasDoubleJump: boolean;
     hasFinished: boolean;
 };
@@ -24,6 +25,7 @@ const ANIMATIONS = {
     jump:       { frameRate: 12, repeat: 0 },
     doubleJump: { frameRate: 16, repeat: -1 },
     fall:       { frameRate: 8,  repeat: -1 },
+    glide:      { frameRate: 3,  repeat: -1 },
     fastFall:   { frameRate: 14, repeat: -1 },
     dash:       { frameRate: 20, repeat: -1 }
 };
@@ -35,7 +37,7 @@ const NAMES = Object.keys(ANIMATIONS) as AnimName[];
 // Les placeholders sont blancs, la teinte leur donne leur couleur.
 // Avec tes sprites en couleur, mets NORMAL_TINT à 0xffffff.
 const NORMAL_TINT = 0x48a9ff;
-const NO_DOUBLE_JUMP_TINT = 0x777777;
+const NO_DOUBLE_JUMP_TINT = 0x41647D;
 
 export default class PlayerAnimator
 {
@@ -116,6 +118,14 @@ export default class PlayerAnimator
 
         if (state.isFastFalling) return 'fastFall';
 
+        if (state.isGliding && state.velocityY > 0) return 'glide';
+
+        if (state.velocityY < 0)
+        {
+            return state.hasDoubleJump ? 'jump' : 'doubleJump';
+        }
+
+        return 'fall';
         if (state.velocityY < 0)
         {
             return state.hasDoubleJump ? 'jump' : 'doubleJump';

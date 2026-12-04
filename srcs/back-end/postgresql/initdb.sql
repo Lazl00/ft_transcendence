@@ -5,6 +5,9 @@ CREATE TABLE players (
     level SMALLINT NOT NULL DEFAULT 1,
     xp INT NOT NULL DEFAULT 0,
     money INT NOT NULL DEFAULT 0 CHECK (MONEY >= 0),
+    wins INT NOT NULL DEFAULT 0 CHECK (wins >= 0),
+    losses INT NOT NULL DEFAULT 0 CHECK (losses >= 0),
+    winrate DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (winrate BETWEEN 0 AND 1), -- wins / (wins + losses)
     avatar_path VARCHAR(255) NOT NULL DEFAULT '/avatars/defaults/default1.png'
 );
 
@@ -54,10 +57,16 @@ CREATE TABLE players_items (
 CREATE INDEX player_items_item_id ON players_items (item_id);
 
 -- Create the achievements table
+-- unlock_condition is the text shown to the player ("Win your first match")
+-- stat + threshold is what the server checks: the achievement unlocks when the player's stat >= threshold
+-- The stats are checked at the end of each match (PATCH /match_history/:id)
 CREATE TABLE achievements (
     id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(64) NOT NULL UNIQUE,
-    unlock_condition VARCHAR(255) NOT NULL
+    unlock_condition VARCHAR(255) NOT NULL,
+    stat VARCHAR(16) NOT NULL
+        CHECK (stat IN ('wins', 'losses', 'games_played', 'xp', 'level', 'money')),
+    threshold INT NOT NULL CHECK (threshold > 0)
 );
 
 -- Create the players_achievements table
@@ -74,7 +83,7 @@ CREATE TABLE match_history (
     gamemode VARCHAR(16) NOT NULL DEFAULT 'CLASSIC'
         CHECK (gamemode IN ('CLASSIC')),
     status VARCHAR(16) NOT NULL DEFAULT 'STARTED'
-        CHECK (status IN ('STARTED', 'FINISHED', 'ABANDONED')),
+        CHECK (status IN ('STARTED', 'FINISHED', 'ABANDONED', 'CANCELED')),
     started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     finished_at TIMESTAMPTZ,
     CHECK (finished_at >= started_at)

@@ -11,7 +11,6 @@ export function spike(fixed: e, th: f, rand: () => number): number
 	for (let i = 2; i < fixed.len - 3; i++)
 	{
 		r = Math.floor(rand() * 10);
-		console.log(r);
 		if (s_cluster < th.s_safe && cluster == 0)
 		{
 			if (r <= 6)

@@ -19,3 +19,5 @@ export type f={
 	map: GameMap;
 }
 
+
+export type Point = { x: number; y: number};

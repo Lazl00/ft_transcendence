@@ -77,7 +77,7 @@ services:
     volumes:
       - ./srcs/monitoring/alloy-config.alloy:/etc/alloy/config.alloy:ro
       - alloy-data:/var/lib/alloy/data
-      - /run/user/44517593/podman/podman.sock:/var/run/docker.sock
+      - ${XDG_RUNTIME_DIR}/podman/podman.sock:/var/run/docker.sock
     command:
       - run
       - --server.http.listen-addr=127.0.0.1:12345

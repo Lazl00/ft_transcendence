@@ -671,7 +671,9 @@ export default class GameScene extends Phaser.Scene
         // Application du Fast Fall
         if (!this.isDashing)
         {
-            if (this.canFastFall && (this.keys.down.isDown || this.cursors.down.isDown))
+            const downHeld = this.keys.down.isDown || this.cursors.down.isDown;
+
+            if (this.canFastFall && downHeld && !this.isGliding)
             {
                 body.setAccelerationY(this.fastFallAcceleration);
             }

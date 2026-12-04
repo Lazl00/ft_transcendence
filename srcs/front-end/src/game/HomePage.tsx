@@ -46,7 +46,7 @@ function HomePage({ player, onLogout }: HomePageProps) {
             case 'achievement':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
-                    <Achievements />
+                    <Achievements player={player} />
                     <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'stats':

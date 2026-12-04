@@ -122,6 +122,18 @@
     margin: 0.5rem 1rem 0 0;
 }
 
+.player-avatar-button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.player-avatar-button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+}
+
 .coin-count {
     padding: 1rem 0 0 0;
     font-size: 1.5rem;

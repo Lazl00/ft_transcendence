@@ -79,6 +79,7 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
         <div className="menu-side menu-left">
           <button className="menu-button nav-button" onClick={() => onSelectView('stats')}><i className="fa-solid fa-list"></i></button>
           <button className="menu-button nav-button" onClick={() => onSelectView('replay')}><i className="fa-solid fa-arrow-rotate-left"></i></button>
+          <button className="menu-button nav-button" onClick={() => onSelectView('achievement')}><i className="fa-solid fa-trophy"></i></button>
         </div>
         {screen !== 'new-game' && (
           <h1 className="home-title">Pokipo</h1>
@@ -91,7 +92,14 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
             <span>{player.username}</span>
             <button className="logout-button" onClick={onLogout}>Log out</button>
           </div>
-          <img className="player-avatar" src="/imgs/skins/skin_base-32x.png" alt="Player avatar" />
+          <button
+            className="player-avatar-button"
+            type="button"
+            onClick={() => onSelectView('profile')}
+            aria-label={`View ${player.username}'s profile`}
+          >
+            <img className="player-avatar" src="/imgs/skins/skin_base-32x.png" alt="Player avatar" />
+          </button>
           <p className="experience" aria-label={`${player.username}'s experience`}>
             {isLoadingExperience ? '...' : experience === null ? '—' : experience}XP 
           </p>

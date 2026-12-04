@@ -7,6 +7,7 @@ import StatsPage from './StatsPage';
 import type { Screen } from './PageTypes';
 import ShopPage from './ShopPage';
 import type { PlayerSession } from './PlayerSession';
+import ProfilePage from './ProfilePage';
 
 // The HomePage component manages the navigation between different screens of the game.
 interface HomePageProps {
@@ -41,6 +42,12 @@ function HomePage({ player, onLogout }: HomePageProps) {
                     <h2>Replay</h2>
                     <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
+            case 'achievement':
+                return <>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                    <h2>Achievements</h2>
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                </>;
             case 'stats':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
@@ -52,6 +59,12 @@ function HomePage({ player, onLogout }: HomePageProps) {
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
                     <ShopPage />
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                </>;
+            case 'profile':
+                return <>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                    <ProfilePage player={player} />
                     <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             default:

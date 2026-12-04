@@ -58,6 +58,7 @@ const matchesRoutes: FastifyPluginAsync = async (app) => {
     // - ABANDONED: match closed, players added to player_history, no rewards, a loss for the player(s) with left: true
     // - CANCELED:  match closed, nothing recorded for the players
     // Only a STARTED match can be closed, so a retried request can't give rewards twice
+    // For FINISHED and ABANDONED, each player's achievements are checked and unlocked in the same transaction
     app.patch<{ Params: { id: number }, Body: { finished_at: string, status: MatchEndStatus, players?: MatchPlayerResult[] } }>(
         '/match_history/:id', { schema: updateMatchSchema }, async (req, reply) => {
         const { finished_at, status, players = [] } = req.body;
@@ -101,7 +102,34 @@ const matchesRoutes: FastifyPluginAsync = async (app) => {
                          RETURNING id, xp, money, wins, losses, winrate`,
                         [reward.xp, reward.money, win, loss, p.id]
                     );
-                    results.push({ ...player, is_winner: p.is_winner, xp_gained: reward.xp, money_gained: reward.money });
+                    // Unlock every achievement whose stat is now >= threshold
+                    // The CASE maps the achievement's stat name to the matching player column
+                    // ON CONFLICT DO NOTHING skips achievements the player already has,
+                    // so RETURNING (and new_achievements) only holds the ones unlocked by this match
+                    const { rows: newAchievements } = await client.query(
+                        `WITH unlocked AS (
+                            INSERT INTO players_achievements (player_id, achievement_id)
+                            SELECT p.id, a.id FROM players p
+                            JOIN achievements a ON CASE a.stat
+                                WHEN 'wins'         THEN p.wins
+                                WHEN 'losses'       THEN p.losses
+                                WHEN 'games_played' THEN p.wins + p.losses
+                                WHEN 'xp'           THEN p.xp
+                                WHEN 'level'        THEN p.level
+                                WHEN 'money'        THEN p.money
+                            END >= a.threshold
+                            WHERE p.id = $1
+                            ON CONFLICT DO NOTHING
+                            RETURNING achievement_id, acquired_at
+                         )
+                         SELECT a.id, a.name, a.unlock_condition, a.stat, a.threshold, u.acquired_at
+                         FROM unlocked u JOIN achievements a ON a.id = u.achievement_id`,
+                        [p.id]
+                    );
+                    results.push({
+                        ...player, is_winner: p.is_winner, xp_gained: reward.xp, money_gained: reward.money,
+                        new_achievements: newAchievements,
+                    });
                 }
                 return { ...match, players: results };
             });

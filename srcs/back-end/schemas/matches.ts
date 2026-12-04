@@ -33,7 +33,7 @@ export const updateMatchSchema = {
                         is_winner: {type: 'boolean'},
                         left: {type: 'boolean', default: false},
                     },
-                    required: ['id', 'is_winner'],zsh
+                    required: ['id', 'is_winner'],
                     additionalProperties: false,
                 },
             },

@@ -42,6 +42,31 @@
     justify-content: flex-end;
 }
 
+.player-identity {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 0.35rem;
+    padding: 0 0.75rem;
+    color: white;
+    font-size: 0.65rem;
+    overflow-wrap: anywhere;
+}
+
+.logout-button {
+    border: 0;
+    background: transparent;
+    color: #b7bac8;
+    cursor: pointer;
+    font: 0.65rem Arial, sans-serif;
+}
+
+.logout-button:hover {
+    color: white;
+    text-decoration: underline;
+}
+
 .menu-button {
     width: 14rem;
     height: 5rem;
@@ -89,7 +114,24 @@
     width: 3rem;
     height: 3rem;
     margin: 0.5rem 1rem 0 0;
+}
 
+.player-avatar {
+    width: 3rem;
+    height: 3rem;
+    margin: 0.5rem 1rem 0 0;
+}
+
+.player-avatar-button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.player-avatar-button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
 }
 
 .coin-count {
@@ -97,6 +139,14 @@
     font-size: 1.5rem;
     font-weight: bold;
     color: #ffb940;
+    margin-right: 0.5rem;
+}
+
+.experience {
+    padding: 1rem 0 0 0;
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: rgb(83, 212, 99);
     margin-right: 0.5rem;
 }
 

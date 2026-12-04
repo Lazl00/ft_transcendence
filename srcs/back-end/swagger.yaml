@@ -223,6 +223,49 @@ paths:
                 message: Avatar must be a PNG, JPEG or WEBP image
         '500':
           $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Players]
+      summary: Delete the player's custom avatar
+      description: >
+        Only works when the current avatar is an uploaded one (under /avatars/uploads/).
+        The uploaded file is deleted and avatar_path goes back to the default avatar.
+        Default avatars can't be deleted.
+      operationId: deletePlayerAvatar
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: The player with avatar_path reset to the default avatar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+              example:
+                id: 1
+                username: Alice
+                level: 7
+                xp: 1200
+                money: 1532
+                wins: 12
+                losses: 8
+                winrate: 0.6
+                avatar_path: /avatars/defaults/default1.png
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '409':
+          description: The current avatar is a default avatar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 409
+                error: Conflict
+                message: Current avatar is a default avatar and cannot be deleted
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /api/players/{id}/inventory:
     get:
@@ -359,49 +402,6 @@ paths:
           $ref: '#/components/responses/PlayerNotFound'
         '500':
           $ref: '#/components/responses/InternalError'
-    post:
-      tags: [Players, Achievements]
-      summary: Unlock an achievement for a player
-      operationId: unlockPlayerAchievement
-      parameters:
-        - $ref: '#/components/parameters/IdPath'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UnlockAchievement'
-      responses:
-        '201':
-          description: The unlock record
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PlayerAchievement'
-        '400':
-          $ref: '#/components/responses/ValidationError'
-        '404':
-          description: The player or the achievement does not exist
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-              example:
-                statusCode: 404
-                error: Not Found
-                message: Player or achievement not found
-        '409':
-          description: The player already has this achievement
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-              example:
-                statusCode: 409
-                error: Conflict
-                message: Achievement already unlocked
-        '500':
-          $ref: '#/components/responses/InternalError'
 
   /api/players/{id}/matches:
     get:
@@ -494,6 +494,9 @@ paths:
     post:
       tags: [Achievements]
       summary: Add a new achievement
+      description: |
+        The achievement is unlocked automatically at the end of a match once the player's `stat` >= `threshold`.
+        Players who already meet the condition get it at the end of their next match.
       operationId: createAchievement
       requestBody:
         required: true
@@ -576,6 +579,9 @@ paths:
         - ABANDONED: players are added to the match history, no rewards.
           Players sent with `left: true` get a loss; the players who stayed get no win and no loss.
         - CANCELED: only the match is closed; `players` must not be sent.
+
+        For FINISHED and ABANDONED, every achievement whose `stat` is now >= `threshold` is unlocked
+        for each player. The newly unlocked ones are returned in `players[].new_achievements`.
       operationId: updateMatch
       parameters:
         - $ref: '#/components/parameters/MatchIdPath'
@@ -808,37 +814,32 @@ components:
           properties:
             acquired_at: { type: string, format: date-time }
 
+    AchievementStat:
+      type: string
+      enum: [wins, losses, games_played, xp, level, money]
+      description: The player stat checked to unlock the achievement (games_played = wins + losses)
+      example: wins
+
     Achievement:
       type: object
-      required: [id, name, unlock_condition]
+      description: Unlocked automatically at the end of a match once the player's `stat` >= `threshold`
+      required: [id, name, unlock_condition, stat, threshold]
       properties:
         id:               { type: integer, example: 1 }
         name:             { type: string, maxLength: 64, example: First win }
-        unlock_condition: { type: string, maxLength: 255, example: Win your first match }
+        unlock_condition: { type: string, maxLength: 255, description: Text shown to the player, example: Win your first match }
+        stat:             { $ref: '#/components/schemas/AchievementStat' }
+        threshold:        { type: integer, minimum: 1, example: 1 }
 
     NewAchievement:
       type: object
-      required: [name, unlock_condition]
+      required: [name, unlock_condition, stat, threshold]
       additionalProperties: false
       properties:
         name:             { type: string, minLength: 1, maxLength: 64, example: First win }
-        unlock_condition: { type: string, minLength: 1, maxLength: 255, example: Win your first match }
-
-    UnlockAchievement:
-      type: object
-      required: [achievementID]
-      additionalProperties: false
-      properties:
-        achievementID: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
-
-    PlayerAchievement:
-      type: object
-      description: A row of players_achievements, returned when an achievement is unlocked
-      required: [player_id, achievement_id, acquired_at]
-      properties:
-        player_id:      { type: integer, example: 1 }
-        achievement_id: { type: integer, example: 1 }
-        acquired_at:    { type: string, format: date-time }
+        unlock_condition: { type: string, minLength: 1, maxLength: 255, description: Text shown to the player, example: Win your first match }
+        stat:             { $ref: '#/components/schemas/AchievementStat' }
+        threshold:        { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
 
     UnlockedAchievement:
       description: An achievement the player has unlocked
@@ -909,7 +910,7 @@ components:
               type: array
               items:
                 type: object
-                required: [id, is_winner, xp, money, wins, losses, winrate, xp_gained, money_gained]
+                required: [id, is_winner, xp, money, wins, losses, winrate, xp_gained, money_gained, new_achievements]
                 properties:
                   id:           { type: integer, example: 1 }
                   is_winner:    { type: boolean, example: true }
@@ -920,6 +921,11 @@ components:
                   winrate:      { type: number, format: double, description: wins / (wins + losses) after the match, example: 0.6 }
                   xp_gained:    { type: integer, example: 100 }
                   money_gained: { type: integer, example: 50 }
+                  new_achievements:
+                    type: array
+                    description: Achievements unlocked by this match (empty if none)
+                    items:
+                      $ref: '#/components/schemas/UnlockedAchievement'
 
     PlayerMatch:
       type: object

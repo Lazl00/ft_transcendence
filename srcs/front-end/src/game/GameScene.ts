@@ -192,18 +192,6 @@ export default class GameScene extends Phaser.Scene
             }
         });
 
-        this.matchIdPromise = this.createMatch().catch((error: unknown) => {
-            this.matchStartError = error instanceof Error ? error.message : 'Could not start match.';
-            console.error('Could not start the match', error);
-            return null;
-        });
-        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-            if (!this.hasFinished)
-            {
-                void this.cancelMatch();
-            }
-        });
-
         const map = map_gen();
         const worldWidth = map[0].length * TILE;
         const worldHeight = map.length * TILE;

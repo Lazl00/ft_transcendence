@@ -24,7 +24,7 @@ export const updateMatchSchema = {
             status: {type: 'string', enum: ['FINISHED', 'ABANDONED', 'CANCELED']},
             players: {
                 type: 'array',
-                minItems: 2,
+                minItems: 2, //change value to 1 if you want to test current placeholder game recording.
                 maxItems: 4,
                 items: {
                     type: 'object',

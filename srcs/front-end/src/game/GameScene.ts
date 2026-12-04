@@ -178,18 +178,6 @@ export default class GameScene extends Phaser.Scene
         }
     }
 
-    preload()
-    {
-        this.load.image('konami', 'terces.png');
-        this.load.audio('konamiSound', 'terces.wav');
-        PlayerAnimator.preload(this);
-
-        for (const [key, url] of Object.entries(tileTextures))
-        {
-            this.load.image(key, url);
-        }
-    }
-
     create()
     {
         this.matchIdPromise = this.createMatch().catch((error: unknown) => {

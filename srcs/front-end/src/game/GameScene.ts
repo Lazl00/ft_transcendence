@@ -24,15 +24,6 @@ function isMatchStartResponse(value: unknown): value is { id: number }
         && Number.isInteger(value.id)
         && value.id > 0;
 }
-function isMatchStartResponse(value: unknown): value is { id: number }
-{
-    return typeof value === 'object'
-        && value !== null
-        && 'id' in value
-        && typeof value.id === 'number'
-        && Number.isInteger(value.id)
-        && value.id > 0;
-}
 
 // Solid cells of the matrix and their colour
 //  W = border walls / floor, R = roof, G = ground / platforms
@@ -144,10 +135,6 @@ export default class GameScene extends Phaser.Scene
     private readonly onResultSaved: () => void;
     private matchIdPromise: Promise<number | null> | null = null;
     private matchStartError: string | null = null;
-    private readonly playerId: number;
-    private readonly onResultSaved: () => void;
-    private matchIdPromise: Promise<number | null> | null = null;
-    private matchStartError: string | null = null;
 
     private player!: Phaser.GameObjects.Rectangle;
     private platforms!: Phaser.Physics.Arcade.StaticGroup;
@@ -191,7 +178,6 @@ export default class GameScene extends Phaser.Scene
         }
     }
 
-    create()
     create()
     {
         this.matchIdPromise = this.createMatch().catch((error: unknown) => {

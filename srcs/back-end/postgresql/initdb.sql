@@ -57,10 +57,16 @@ CREATE TABLE players_items (
 CREATE INDEX player_items_item_id ON players_items (item_id);
 
 -- Create the achievements table
+-- unlock_condition is the text shown to the player ("Win your first match")
+-- stat + threshold is what the server checks: the achievement unlocks when the player's stat >= threshold
+-- The stats are checked at the end of each match (PATCH /match_history/:id)
 CREATE TABLE achievements (
     id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(64) NOT NULL UNIQUE,
-    unlock_condition VARCHAR(255) NOT NULL
+    unlock_condition VARCHAR(255) NOT NULL,
+    stat VARCHAR(16) NOT NULL
+        CHECK (stat IN ('wins', 'losses', 'games_played', 'xp', 'level', 'money')),
+    threshold INT NOT NULL CHECK (threshold > 0)
 );
 
 -- Create the players_achievements table

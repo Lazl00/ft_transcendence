@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 import './ShopPage.css';
 
 interface ShopItem {
@@ -36,7 +37,7 @@ function ShopPage() {
 
     async function loadShopItems() {
       try {
-        const response = await fetch('/api/shop', { signal: controller.signal });
+        const response = await apiFetch('/api/shop', { signal: controller.signal });
 
         if (!response.ok) {
           throw new Error(`Could not load shop items (HTTP ${response.status}).`);

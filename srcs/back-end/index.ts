@@ -2,6 +2,8 @@ import Fastify, { FastifyInstance } from "fastify";
 import { mkdir } from "node:fs/promises";
 import { registerDb } from "./plugins/db";
 import { registerUploads, UPLOAD_DIR } from "./plugins/uploads";
+import { registerAuth } from "./plugins/auth";
+import authRoutes from "./routes/auth";
 import playersRoutes from "./routes/players";
 import shopRoutes from "./routes/shop";
 import achievementsRoutes from "./routes/achievements";
@@ -12,11 +14,13 @@ const app: FastifyInstance = Fastify({
     logger: true,
 });
 
-// Plugins (database, avatar uploads + static files)
+// Plugins (database, avatar uploads + static files, login sessions)
 registerDb(app);
 registerUploads(app);
+registerAuth(app);
 
 // Routes, all served under /api
+app.register(authRoutes, { prefix: '/api' });
 app.register(playersRoutes, { prefix: '/api' });
 app.register(shopRoutes, { prefix: '/api' });
 app.register(achievementsRoutes, { prefix: '/api' });

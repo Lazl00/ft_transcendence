@@ -41,14 +41,9 @@
     outline-offset: 2px;
 }
 
-.login-note,
 .login-error {
     font-family: Arial, sans-serif;
     font-size: 0.95rem;
-}
-
-.login-note {
-    color: #b7bac8;
 }
 
 .login-error {
@@ -72,4 +67,18 @@
 .login-form button:disabled {
     cursor: wait;
     opacity: 0.7;
+}
+
+/* Secondary button switching between "Log in" and "Create account" */
+.login-form .login-switch {
+    background: transparent;
+    color: #b7bac8;
+    font-family: Arial, sans-serif;
+    font-size: 0.95rem;
+    text-decoration: underline;
+}
+
+.login-form .login-switch:hover:not(:disabled) {
+    background: transparent;
+    color: white;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 import './MainMenuPage.css';
 import type { Screen } from './PageTypes';
 import type { PlayerSession } from './PlayerSession';
@@ -43,7 +44,7 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
 
       try {
         // Fetch by the logged-in player's ID instead of showing the first player's balance.
-        const response = await fetch(`/api/players/${player.id}`, { signal: controller.signal });
+        const response = await apiFetch(`/api/players/${player.id}`, { signal: controller.signal });
 
         if (!response.ok) {
           throw new Error(`Could not load player balance (HTTP ${response.status}).`);

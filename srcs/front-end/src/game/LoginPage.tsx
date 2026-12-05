@@ -6,33 +6,34 @@ interface LoginPageProps {
   onLogin: (player: PlayerSession) => void;
 }
 
-function isPlayerList(value: unknown): value is PlayerSession[] {
-  return Array.isArray(value) && value.every(isPlayerSession);
-}
+type Mode = 'login' | 'register';
 
-async function findPlayer(username: string): Promise<PlayerSession> {
-  // The existing create endpoint reports duplicate usernames as 409; use its list endpoint to resume that player.
-  const response = await fetch('/api/players');
-  if (!response.ok) {
-    throw new Error(`Could not find your player account (HTTP ${response.status}).`);
+// Error responses from the API look like { statusCode, error, message }
+async function readErrorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    if (typeof body === 'object' && body !== null && 'message' in body && typeof body.message === 'string') {
+      return body.message;
+    }
+  } catch {
+    // Not JSON: use the fallback message.
   }
-
-  const result: unknown = await response.json();
-  if (!isPlayerList(result)) {
-    throw new Error('The server returned player data in an unexpected format.');
-  }
-
-  const player = result.find((candidate) => candidate.username === username);
-  if (!player) {
-    throw new Error('That username already exists, but its player profile could not be found.');
-  }
-  return player;
+  return fallback;
 }
 
 function LoginPage({ onLogin }: LoginPageProps) {
+  const [mode, setMode] = useState<Mode>('login');
   const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const isRegister = mode === 'register';
+
+  function switchMode() {
+    setMode(isRegister ? 'login' : 'register');
+    setError(null);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,33 +42,33 @@ function LoginPage({ onLogin }: LoginPageProps) {
       setError('Enter a username to continue.');
       return;
     }
+    if (password.length < 8) {
+      setError('The password must be at least 8 characters long.');
+      return;
+    }
 
     setError(null);
     setIsSubmitting(true);
     try {
-      const response = await fetch('/api/players', {
+      // On success the server sets the session cookie (httpOnly, never visible here).
+      const response = await fetch(isRegister ? '/api/auth/register' : '/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: trimmedUsername }),
+        body: JSON.stringify({ username: trimmedUsername, password }),
       });
 
-      let player: PlayerSession;
-      if (response.status === 409) {
-        // A returning username is matched to its existing database profile.
-        player = await findPlayer(trimmedUsername);
-      } else {
-        if (!response.ok) {
-          throw new Error(`Could not create your player account (HTTP ${response.status}).`);
-        }
-        const result: unknown = await response.json();
-        if (!isPlayerSession(result)) {
-          throw new Error('The server returned an unexpected player profile.');
-        }
-        player = result;
+      if (!response.ok) {
+        const fallback = isRegister
+          ? `Could not create your account (HTTP ${response.status}).`
+          : `Could not sign in (HTTP ${response.status}).`;
+        throw new Error(await readErrorMessage(response, fallback));
       }
 
-      // App stores the selected player and switches from this form into the game.
-      onLogin(player);
+      const result: unknown = await response.json();
+      if (!isPlayerSession(result)) {
+        throw new Error('The server returned an unexpected player profile.');
+      }
+      onLogin(result);
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : 'Could not sign in.');
     } finally {
@@ -79,7 +80,7 @@ function LoginPage({ onLogin }: LoginPageProps) {
     <section className="login-page" aria-labelledby="login-title">
       <h1 id="login-title">Pokipo</h1>
       <form className="login-form" onSubmit={handleSubmit}>
-        <label htmlFor="username">Enter your username to play</label>
+        <label htmlFor="username">Username</label>
         <input
           id="username"
           name="username"
@@ -90,10 +91,27 @@ function LoginPage({ onLogin }: LoginPageProps) {
           onChange={(event) => setUsername(event.target.value)}
           disabled={isSubmitting}
         />
-        <p className="login-note">Temporary login: no password is required.</p>
+        <label htmlFor="password">Password</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autoComplete={isRegister ? 'new-password' : 'current-password'}
+          minLength={8}
+          maxLength={72}
+          required
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          disabled={isSubmitting}
+        />
         {error && <p className="login-error" role="alert">{error}</p>}
         <button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Signing in...' : 'Play'}
+          {isSubmitting
+            ? (isRegister ? 'Creating account...' : 'Signing in...')
+            : (isRegister ? 'Create account' : 'Play')}
+        </button>
+        <button type="button" className="login-switch" onClick={switchMode} disabled={isSubmitting}>
+          {isRegister ? 'Already have an account? Log in' : 'No account yet? Create one'}
         </button>
       </form>
     </section>

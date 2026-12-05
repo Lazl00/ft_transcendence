@@ -3,13 +3,26 @@ openapi: 3.1.0
 info:
   title: ft_transcendence API
   version: 1.0.0
-  description: Back-end API for ft_transcendence (Fastify + PostgreSQL).
+  description: |
+    Back-end API for ft_transcendence (Fastify + PostgreSQL).
+
+    **Authentication:** every route needs a logged-in player, except `POST /api/auth/register`
+    and `POST /api/auth/login`. Both set a `sid` session cookie (httpOnly, Secure, SameSite=Strict,
+    path `/api`, valid 7 days) that the browser then sends automatically with every API request.
+    Routes that change a player's data only accept the logged-in player's own id; other ids get `403`.
 
 servers:
+  - url: https://localhost:8080
+    description: Through nginx (HTTPS, needed for the Secure session cookie)
   - url: http://localhost:3000
-    description: Local (direct to the back-end container)
+    description: Direct to the back-end container (not published by docker compose)
+
+security:
+  - sessionCookie: []
 
 tags:
+  - name: Auth
+    description: Account creation, login and logout
   - name: Players
     description: Player profiles and per-player data
   - name: Shop
@@ -20,6 +33,138 @@ tags:
     description: Match history
 
 paths:
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Create an account and log in
+      description: >
+        Creates the player and their credentials, then starts a session: the response sets the `sid` cookie.
+        The password is stored as an argon2id hash, never in clear.
+        level, xp, money and avatar_path take their database defaults.
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '201':
+          description: The created player, now logged in
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '400':
+          description: Invalid body (missing field, username over 32 characters, password under 8 or over 72 characters)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 400
+                code: FST_ERR_VALIDATION
+                error: Bad Request
+                message: body/password must NOT have fewer than 8 characters
+        '409':
+          description: Username already taken
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 409
+                error: Conflict
+                message: Username already taken
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in with username and password
+      description: >
+        Starts a new session: the response sets the `sid` cookie.
+        A wrong password and an unknown username get the same `401`,
+        so the response doesn't tell which usernames exist.
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          description: The logged-in player
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '400':
+          description: Invalid body (missing field, username over 32 characters, password under 8 or over 72 characters)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 400
+                code: FST_ERR_VALIDATION
+                error: Bad Request
+                message: body must have required property 'password'
+        '401':
+          description: Wrong username or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 401
+                error: Unauthorized
+                message: Invalid username or password
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out
+      description: Deletes the session on the server and clears the `sid` cookie. The old cookie can't be reused.
+      operationId: logout
+      responses:
+        '204':
+          description: Logged out
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Get the logged-in player
+      description: Used by the front-end to restore the session after a page reload.
+      operationId: getCurrentPlayer
+      responses:
+        '200':
+          description: The logged-in player
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/players:
     get:
       tags: [Players]
@@ -34,38 +179,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Player'
-        '500':
-          $ref: '#/components/responses/InternalError'
-    post:
-      tags: [Players]
-      summary: Create a new player
-      description: Only the username is set. level, xp, money and avatar_path take their database defaults.
-      operationId: createPlayer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NewPlayer'
-      responses:
-        '201':
-          description: The created player
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Player'
-        '400':
-          $ref: '#/components/responses/ValidationError'
-        '409':
-          description: Username already taken
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-              example:
-                statusCode: 409
-                error: Conflict
-                message: Username already taken
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -85,6 +200,8 @@ paths:
                 $ref: '#/components/schemas/Player'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '500':
@@ -93,6 +210,7 @@ paths:
       tags: [Players]
       summary: Update a player profile
       description: >
+        Only the logged-in player can edit their own profile (other ids get 403).
         Only the username can be edited for now.
         The avatar can't be changed here, use PUT /api/players/{id}/avatar.
       operationId: updatePlayer
@@ -122,6 +240,10 @@ paths:
                 code: FST_ERR_VALIDATION
                 error: Bad Request
                 message: body must have required property 'username'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '409':
@@ -142,6 +264,7 @@ paths:
       tags: [Players]
       summary: Upload a new player avatar
       description: >
+        Only the logged-in player can change their own avatar (other ids get 403).
         Sends one image file as multipart/form-data (PNG, JPEG or WEBP, 2 MB max).
         The type is checked on the file content, not on its name or Content-Type.
         The server stores it under a generated name, sets avatar_path to its URL
@@ -188,6 +311,10 @@ paths:
                 statusCode: 400
                 error: Bad Request
                 message: No file uploaded
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '406':
@@ -227,6 +354,7 @@ paths:
       tags: [Players]
       summary: Delete the player's custom avatar
       description: >
+        Only the logged-in player can delete their own avatar (other ids get 403).
         Only works when the current avatar is an uploaded one (under /avatars/uploads/).
         The uploaded file is deleted and avatar_path goes back to the default avatar.
         Default avatars can't be deleted.
@@ -252,6 +380,10 @@ paths:
                 avatar_path: /avatars/defaults/default1.png
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '409':
@@ -286,6 +418,8 @@ paths:
                   $ref: '#/components/schemas/InventoryItem'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '500':
@@ -294,6 +428,7 @@ paths:
       tags: [Players, Shop]
       summary: Buy a shop item for a player
       description: >
+        Only the logged-in player can buy for themselves (other ids get 403).
         Takes the item's price from the player's money and adds the item to their inventory.
         Runs in a single transaction: nothing changes if any step fails.
       operationId: buyItem
@@ -330,6 +465,10 @@ paths:
                     code: FST_ERR_VALIDATION
                     error: Bad Request
                     message: body must have required property 'itemID'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: The player or the item does not exist
           content:
@@ -374,6 +513,8 @@ paths:
                   $ref: '#/components/schemas/Friend'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '500':
@@ -398,6 +539,8 @@ paths:
                   $ref: '#/components/schemas/UnlockedAchievement'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '500':
@@ -422,6 +565,8 @@ paths:
                   $ref: '#/components/schemas/PlayerMatch'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '500':
@@ -441,6 +586,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ShopItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
     post:
@@ -462,6 +609,8 @@ paths:
                 $ref: '#/components/schemas/ShopItem'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '409':
           description: Item name already used
           content:
@@ -489,6 +638,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Achievement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
     post:
@@ -513,6 +664,8 @@ paths:
                 $ref: '#/components/schemas/Achievement'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '409':
           description: Achievement name already used
           content:
@@ -540,6 +693,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Match'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -564,6 +719,8 @@ paths:
                 $ref: '#/components/schemas/Match'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -572,6 +729,8 @@ paths:
       tags: [Matches]
       summary: Close a match and update the players stats
       description: |
+        `players` can only contain the logged-in player (anyone else gets 403):
+        a player only records their own result.
         Runs in a single transaction: either everything is saved or nothing is.
         Only a STARTED match can be closed, so a retried request can't give rewards twice.
         - FINISHED: players are added to the match history and get xp/money rewards
@@ -621,6 +780,10 @@ paths:
                     code: FST_ERR_VALIDATION
                     error: Bad Request
                     message: body/status must be equal to one of the allowed values
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: No match with this id, or one of the players doesn't exist
           content:
@@ -652,6 +815,20 @@ paths:
           $ref: '#/components/responses/InternalError'
 
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Session token set by POST /api/auth/register or POST /api/auth/login
+
+  headers:
+    SessionCookie:
+      description: The session cookie. httpOnly, so the page's JavaScript can't read it.
+      schema:
+        type: string
+        example: sid=Q2l0Y3ZtZ1dQd2h1b2x6c2t6c2E; Max-Age=604800; Path=/api; HttpOnly; Secure; SameSite=Strict
+
   parameters:
     IdPath:
       name: id
@@ -695,6 +872,26 @@ components:
             code: FST_ERR_VALIDATION
             error: Bad Request
             message: body must have required property 'username'
+    Unauthorized:
+      description: Not logged in (no session cookie, or the session expired or was logged out)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            statusCode: 401
+            error: Unauthorized
+            message: Not logged in
+    Forbidden:
+      description: The logged-in player tried to change another player's data
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            statusCode: 403
+            error: Forbidden
+            message: You can only change your own data
     PlayerNotFound:
       description: No player with this id
       content:
@@ -744,12 +941,13 @@ components:
           description: URL of the avatar image, served by the back-end (e.g. http://localhost:3000/avatars/defaults/default1.png)
           example: /avatars/defaults/default1.png
 
-    NewPlayer:
+    Credentials:
       type: object
-      required: [username]
+      required: [username, password]
       additionalProperties: false
       properties:
         username: { type: string, minLength: 1, maxLength: 32, example: Alice }
+        password: { type: string, format: password, minLength: 8, maxLength: 72, example: correct-horse-battery }
 
     UpdatePlayer:
       type: object

@@ -6,7 +6,7 @@ up:
 down:
 	docker compose down
 
-re: down
+re: down clean
 	$(MAKE) up
 
 build:

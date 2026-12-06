@@ -19,6 +19,12 @@ const app: FastifyInstance = Fastify({
     trustProxy: (_address: string, hop: number) => hop < 1,
 });
 
+// Rate limiting first, so it applies to every route registered after it
+app.register(rateLimit, {
+    max: 100,
+    timeWindow: '1 minute'
+});
+
 // Plugins (database, avatar uploads + static files, login sessions)
 registerDb(app);
 registerUploads(app);
@@ -34,21 +40,6 @@ app.register(matchesRoutes, { prefix: '/api' });
 // Start the server once all routes are declared
 const start = async () => {
     try {
-
-        registerDb(app);
-        registerUploads(app);
-
-        await app.register(rateLimit, {
-            max: 100,              
-            timeWindow: '1 minute' 
-        });
-
-        // Routes, all served under /api
-        await app.register(playersRoutes, { prefix: '/api' });
-        await app.register(shopRoutes, { prefix: '/api' });
-        await app.register(achievementsRoutes, { prefix: '/api' });
-        await app.register(matchesRoutes, { prefix: '/api' });
-
         // Make sure the avatar upload folder exists before accepting uploads
         await mkdir(UPLOAD_DIR, { recursive: true });
 

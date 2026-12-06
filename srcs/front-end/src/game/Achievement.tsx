@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 import './Achievements.css';
 import type { PlayerSession } from './PlayerSession';
 
@@ -47,7 +48,7 @@ function Achievements({player}: ProfilePageProps) {
 
     async function loadAchievements() {
       try {
-        const response = await fetch(`/api/players/${player.id}/achievements`, { signal: controller.signal });
+        const response = await apiFetch(`/api/players/${player.id}/achievements`, { signal: controller.signal });
 
         if (!response.ok) {
           throw new Error(`Could not load achievements (HTTP ${response.status}).`);

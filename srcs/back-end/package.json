@@ -11,6 +11,8 @@
         "@fastify/postgres": "^6.1.2",
         "@fastify/multipart": "^10.1.9",
         "@fastify/static": "^10.1.12",
+        "@fastify/cookie": "^11.1.5",
+        "argon2": "^0.45.2",
         "@fastify/rate-limit": "^11.3.0",
         "pg": "^8.23.1",
         "tsx": "^4.23.15"

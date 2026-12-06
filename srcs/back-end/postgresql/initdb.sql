@@ -11,6 +11,28 @@ CREATE TABLE players (
     avatar_path VARCHAR(255) NOT NULL DEFAULT '/avatars/defaults/default1.png'
 );
 
+-- Login credentials, kept out of the players table so profile queries can never return them
+-- One row per player who logs in with a password (a future 42 OAuth table would sit next to it)
+-- password_hash is an argon2id encoded string: $argon2id$v=19$m=..,t=..,p=..$<salt>$<hash>
+-- The salt and the hashing settings are stored inside it
+CREATE TABLE player_credentials (
+    player_id INT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+    password_hash TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Login sessions: the browser keeps a random token in an httpOnly cookie,
+-- only its sha256 is stored here, so a database leak doesn't give usable sessions
+CREATE TABLE sessions (
+    token_hash CHAR(64) PRIMARY KEY,
+    player_id INT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ NOT NULL
+);
+
+-- Makes "all sessions of player X" fast (cleanup of expired sessions on login)
+CREATE INDEX sessions_player_id ON sessions (player_id);
+
 -- Create the friendlist TABLE
 -- player1 = the player who sent the invite, player2 = the one who received it
 CREATE TABLE friendlist (

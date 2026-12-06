@@ -1,6 +1,7 @@
 import { FastifyPluginAsync } from "fastify";
 import { playerParamsSchema } from "../schemas/common";
 import { createShopItem, buyItemSchema } from "../schemas/shop";
+import { isSelf } from "../plugins/auth";
 
 // Shop items and player inventory (buying items)
 const shopRoutes: FastifyPluginAsync = async (app) => {
@@ -30,6 +31,7 @@ const shopRoutes: FastifyPluginAsync = async (app) => {
     // POST player buy item from shop
     app.post<{ Params: { id: number }, Body: { itemID: number } }>(
       '/players/:id/inventory', { schema: buyItemSchema }, async (req, reply) => {
+        if (!isSelf(req, reply, req.params.id)) return reply;
         try {
             const item = await app.pg.transact(async (client) => {
                 const { rows: [item] } = await client.query(

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { apiFetch } from '../api';
 import { tileTextures } from './tileTextures';
 import { getVariant, pickTexture } from './tileVariants';
 import { map_gen } from './map_gen/map_gen.js';
@@ -800,7 +801,7 @@ export default class GameScene extends Phaser.Scene
                 throw new Error(this.matchStartError ?? 'Could not start match.');
             }
 
-            const response = await fetch(`/api/match_history/${matchId}`, {
+            const response = await apiFetch(`/api/match_history/${matchId}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -828,7 +829,7 @@ export default class GameScene extends Phaser.Scene
 
     private async createMatch(): Promise<number>
     {
-        const response = await fetch('/api/match_history', {
+        const response = await apiFetch('/api/match_history', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ gamemode: 'CLASSIC' })
@@ -860,7 +861,7 @@ export default class GameScene extends Phaser.Scene
 
         try
         {
-            const response = await fetch(`/api/match_history/${matchId}`, {
+            const response = await apiFetch(`/api/match_history/${matchId}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

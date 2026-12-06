@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 import type { PlayerSession } from './PlayerSession';
 
 interface PlayerProfile {
@@ -38,7 +39,7 @@ function ProfilePage({ player }: ProfilePageProps) {
 
     async function loadProfile() {
       try {
-        const response = await fetch(`/api/players/${player.id}`, { signal: controller.signal });
+        const response = await apiFetch(`/api/players/${player.id}`, { signal: controller.signal });
         if (!response.ok) {
           throw new Error(`Could not load player profile (HTTP ${response.status}).`);
         }

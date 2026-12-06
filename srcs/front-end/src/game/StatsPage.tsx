@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 import './StatsPage.css';
 import type { PlayerSession } from './PlayerSession';
 
@@ -53,7 +54,7 @@ function StatsPage({ player }: StatsPageProps) {
     async function loadMatches() {
       try {
         // Request history for the selected player rather than looking up a global first player.
-        const matchesResponse = await fetch(`/api/players/${player.id}/matches`, {
+        const matchesResponse = await apiFetch(`/api/players/${player.id}/matches`, {
           signal: controller.signal,
         });
         if (!matchesResponse.ok) {

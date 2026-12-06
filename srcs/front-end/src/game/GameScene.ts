@@ -98,11 +98,11 @@ export default class GameScene extends Phaser.Scene
     private konamiInput: string[] = [];
     private konamiImage?: Phaser.GameObjects.Image;
 
-    private walkSpeed = 360;
+    private walkSpeed = 330;
 
     private coyoteTime = 100;
     private jumpBufferTime = 120;
-    private jumpSpeed = 530;
+    private jumpSpeed = 560;
 
     private isGliding: boolean = false;
     private glideSpeed: number = 80;

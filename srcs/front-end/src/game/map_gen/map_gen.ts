@@ -9,14 +9,14 @@ import { type GameMap } from './../ColorGrid.js';
 import { put_roof } from "./put_roof.js"
 //fixed value that necver changes
 
-export function map_gen(): GameMap
+export function map_gen(seed : number): GameMap
 {
 	let fixed: e = {jsize: 3, height: 30, len: 41,
 		s_height: 7, column: 3
 	};
 	// seed dependant value
 
-	let th: f ={seed: 676767,
+	let th: f ={seed: seed,
 		cluster_max: 3, cluster_min: 2, n_way: 1, s_safe: 4,
 		safe_path_1: Array.from({length: fixed.len}, () => -10),
 		safe_path_2: Array.from({length: fixed.len}, () => -10),

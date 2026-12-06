@@ -1,13 +1,13 @@
 import './ColorGrid.css';
 import { tileTextures } from './tileTextures';
-import { map_gen } from "./map_gen/map_gen.js";
+//import { map_gen } from "./map_gen/map_gen.js";
 
 // Defining the types for the tile codes and the game map
 export type TileCode = 'W' | 'E' | 'G' | 'P' | 'S' | 'F' | 'R';
 export type GameMap = TileCode[][];
 
 
-export const placeholderMap: GameMap = map_gen();
+// export const placeholderMap: GameMap = map_gen();
 // Placeholder map for testing purposes
 // export const placeholderMap: GameMap = [
 //     ['W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W', 'W'],

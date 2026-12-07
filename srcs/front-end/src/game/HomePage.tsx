@@ -16,9 +16,10 @@ import LeaderboardPage from './LeaderboardPage';
 interface HomePageProps {
     player: PlayerSession;
     onLogout: () => void;
+    onPlayerUpdate: (player: PlayerSession) => void;
 }
 
-function HomePage({ player, onLogout }: HomePageProps) {
+function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
     const [currentView, setCurrentView] = useState<Screen>('menu');
     const [balanceRefreshKey, setCounter] = useState(0); // Dummy state to force re-render when needed
 
@@ -79,7 +80,7 @@ function HomePage({ player, onLogout }: HomePageProps) {
             case 'profile':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
-                    <ProfilePage player={player} />
+                    <ProfilePage player={player} onPlayerUpdate={onPlayerUpdate} />
                     <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             default:

@@ -13,7 +13,7 @@ services:
       - internal-network
 
   database:
-    image: postgres:16-alpine
+    image: docker.io/library/postgres:16-alpine
     restart: unless-stopped
     container_name: database-sql
     environment:
@@ -42,7 +42,7 @@ services:
       - avatars_data:/app/avatars/uploads
 
   loki:
-    image: grafana/loki:3.2.0
+    image: docker.io/grafana/loki:3.2.0
     container_name: loki
     # Rootless Podman creates empty named volumes as root-owned, so Loki must be able to initialize /loki.
     user: "0"
@@ -56,7 +56,7 @@ services:
       - internal-network
 
   grafana:
-    image: grafana/grafana:13.3.1
+    image: docker.io/grafana/grafana:13.3.1
     container_name: grafana
     ports:
       - "3001:3000"
@@ -70,20 +70,14 @@ services:
     depends_on:
       - loki
 
-  alloy:
-    image: grafana/alloy:v1.22.0
-    container_name: alloy
+  promtail:
+    image: docker.io/grafana/promtail:3.2.0
+    container_name: promtail
     restart: unless-stopped
     volumes:
-      - ./srcs/monitoring/alloy-config.alloy:/etc/alloy/config.alloy:ro
-      - alloy-data:/var/lib/alloy/data
-      - ${XDG_RUNTIME_DIR}/podman/podman.sock:/var/run/docker.sock
-    command:
-      - run
-      - --server.http.listen-addr=127.0.0.1:12345
-      - --storage.path=/var/lib/alloy/data
-      - --cluster.enabled=false
-      - /etc/alloy/config.alloy
+      - ./srcs/monitoring/promtail-config.yaml:/etc/promtail/config.yaml:ro
+      - promtail-data:/tmp
+    command: -config.file=/etc/promtail/config.yaml
     networks:
       - internal-network
     depends_on:
@@ -93,7 +87,7 @@ volumes:
   postgresql_data:
   loki-data:
   grafana-data:
-  alloy-data:
+  promtail-data:
   avatars_data:
 
 networks:

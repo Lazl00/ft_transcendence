@@ -4,7 +4,7 @@ up:
 	docker compose up -d --build
 
 down:
-	docker compose down
+	docker compose down --remove-orphans
 
 re: down clean
 	$(MAKE) up
@@ -16,4 +16,4 @@ logs:
 	docker compose logs -f
 
 clean:
-	docker compose down -v --rmi local
+	docker compose down --remove-orphans -v --rmi local

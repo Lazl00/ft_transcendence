@@ -81,6 +81,24 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
           <button className="menu-button nav-button" onClick={() => onSelectView('stats')}><i className="fa-solid fa-list"></i></button>
           <button className="menu-button nav-button" onClick={() => onSelectView('replay')}><i className="fa-solid fa-arrow-rotate-left"></i></button>
           <button className="menu-button nav-button" onClick={() => onSelectView('achievement')}><i className="fa-solid fa-trophy"></i></button>
+          <button
+            className="menu-button nav-button"
+            type="button"
+            aria-label="Inventory"
+            title="Inventory"
+            onClick={() => onSelectView('inventory')}
+          >
+            <i className="fa-solid fa-box"></i>
+          </button>
+          <button
+            className="menu-button nav-button"
+            type="button"
+            aria-label="Leaderboard"
+            title="Leaderboard"
+            onClick={() => onSelectView('leaderboard')}
+          >
+            <i className="fa-solid fa-ranking-star"></i>
+          </button>
         </div>
         {screen !== 'new-game' && (
           <h1 className="home-title">Pokipo</h1>

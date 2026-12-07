@@ -6,6 +6,53 @@
     color: #fff;
 }
 
-.achievement-multiple-of-three {
-    color: red;
+h1 {
+    margin-bottom: 20px;
+}
+
+.achievements-list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    width: min(100%, 1200px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.achievement-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 1rem;
+    color: #fff;
+    background-color: #29344e;
+    border: 1px solid #53627d;
+    border-radius: 8px;
+}
+
+.achievement-card__name {
+    overflow-wrap: anywhere;
+}
+
+.achievement-card__status {
+    font-weight: bold;
+}
+
+.achievement-unlocked {
+    color: #7ee787;
+    border-color: #7ee787;
+}
+
+@media (max-width: 900px) {
+    .achievements-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 560px) {
+    .achievements-list {
+        grid-template-columns: 1fr;
+    }
 }

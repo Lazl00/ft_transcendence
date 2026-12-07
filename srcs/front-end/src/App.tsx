@@ -54,7 +54,11 @@ function App() {
         <main>
             {/* Keep the game behind the login page until the server confirms a session. */}
             {player
-                ? <HomePage player={player} onLogout={handleLogout} />
+                ? <HomePage
+                    player={player}
+                    onLogout={handleLogout}
+                    onPlayerUpdate={(updatedPlayer) => setPlayer(updatedPlayer)}
+                />
                 : <LoginPage onLogin={setPlayer} />}
         </main>
     );

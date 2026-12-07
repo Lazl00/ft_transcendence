@@ -1,0 +1,81 @@
+.inventory-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  width: min(calc(100% - 2rem), 960px);
+  padding-bottom: 5rem;
+  color: white;
+  font-family: 'Press Start 2P', monospace;
+}
+
+.inventory-page h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.inventory-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  width: 100%;
+}
+
+.inventory-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1rem;
+  background-color: #39216b;
+  border-radius: 8px;
+}
+
+.inventory-card__image,
+.inventory-card__placeholder {
+  flex: 0 0 96px;
+  width: 96px;
+  aspect-ratio: 1;
+}
+
+.inventory-card__image {
+  object-fit: cover;
+}
+
+.inventory-card__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #29344e;
+  font-size: 0.6rem;
+  text-align: center;
+}
+
+.inventory-card__details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inventory-card__name {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.inventory-card__type {
+  color: #b7bac8;
+  font-size: 0.65rem;
+}
+
+.inventory-card__owned {
+  color: #7ee787;
+  font-size: 0.7rem;
+}
+
+@media (max-width: 640px) {
+  .inventory-list {
+    grid-template-columns: 1fr;
+  }
+}

@@ -85,6 +85,24 @@
   transform: scale(0.95);
 }
 
+.costume-card__buy-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.shop-purchase-notice {
+  margin: 0;
+  text-align: center;
+}
+
+.shop-purchase-notice--success {
+  color: #7ee787;
+}
+
+.shop-purchase-notice--error {
+  color: #ff8080;
+}
+
 @media (max-width: 640px) {
   .costume-list {
     grid-template-columns: 1fr;

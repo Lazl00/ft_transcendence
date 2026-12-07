@@ -9,11 +9,9 @@ interface Achievement {
   name: string;
   unlock_condition: string;
   stat: string;
-    threshold: number;
-    acquired_at?: string; // Optional property to indicate when the achievement was unlocked
+  threshold: number;
+  acquired_at?: string;
 }
-
-// TODO: fetch acievements unlocked by player and modify the display for those achievements.
 
 function isAchievementList(value: unknown): value is Achievement[] {
   return Array.isArray(value) && value.every((item) =>
@@ -29,8 +27,7 @@ function isAchievementList(value: unknown): value is Achievement[] {
     && typeof item.stat === 'string'
     && 'threshold' in item
     && typeof item.threshold === 'number'
-    && 'acquired_at' in item
-    && (typeof item.acquired_at === 'string' || item.acquired_at === undefined) 
+    && (!('acquired_at' in item) || typeof item.acquired_at === 'string')
   );
 }
 
@@ -39,59 +36,86 @@ interface ProfilePageProps {
 }
 
 function Achievements({player}: ProfilePageProps) {
-  const [achievements, setAchievements] = useState<Achievement[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<{
+    playerId: number;
+    achievements: Achievement[];
+    unlockedAchievementIds: Set<number>;
+  } | null>(null);
+  const [loadError, setLoadError] = useState<{ playerId: number; message: string } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
 
     async function loadAchievements() {
       try {
-        const response = await apiFetch(`/api/players/${player.id}/achievements`, { signal: controller.signal });
+        const [allResponse, unlockedResponse] = await Promise.all([
+          apiFetch('/api/achievements', { signal: controller.signal }),
+          apiFetch(`/api/players/${player.id}/achievements`, { signal: controller.signal }),
+        ]);
 
-        if (!response.ok) {
-          throw new Error(`Could not load achievements (HTTP ${response.status}).`);
+        if (!allResponse.ok) {
+          throw new Error(`Could not load achievements (HTTP ${allResponse.status}).`);
+        }
+        if (!unlockedResponse.ok) {
+          throw new Error(`Could not load unlocked achievements (HTTP ${unlockedResponse.status}).`);
         }
 
-        const result: unknown = await response.json();
-        if (!isAchievementList(result)) {
+        const [allResult, unlockedResult]: [unknown, unknown] = await Promise.all([
+          allResponse.json(),
+          unlockedResponse.json(),
+        ]);
+        if (!isAchievementList(allResult) || !isAchievementList(unlockedResult)) {
           throw new Error('The server returned achievements in an unexpected format.');
         }
 
-        setAchievements(result);
+        setLoaded({
+          playerId: player.id,
+          achievements: allResult,
+          unlockedAchievementIds: new Set(unlockedResult.map((achievement) => achievement.id)),
+        });
       } catch (loadError) {
         if (controller.signal.aborted) return;
-        setError(loadError instanceof Error ? loadError.message : 'Could not load achievements.');
-      } finally {
-        if (!controller.signal.aborted) setIsLoading(false);
+        setLoadError({
+          playerId: player.id,
+          message: loadError instanceof Error ? loadError.message : 'Could not load achievements.',
+        });
       }
     }
 
     void loadAchievements();
     return () => controller.abort();
-  }, []);
+  }, [player.id]);
+
+  const isLoading = loaded?.playerId !== player.id && loadError?.playerId !== player.id;
 
   if (isLoading) {
     return <div className="achievements-container">Loading achievements...</div>;
   }
 
-  if (error) {
-    return <div className="achievements-container">Error: {error}</div>;
+  if (loadError?.playerId === player.id) {
+    return <div className="achievements-container">Error: {loadError.message}</div>;
   }
+
+  const achievements = loaded?.playerId === player.id ? loaded.achievements : [];
+  const unlockedAchievementIds = loaded?.playerId === player.id ? loaded.unlockedAchievementIds : new Set<number>();
 
   return (
     <div className="achievements-container">
       <h1>Achievements</h1>
-      <ul>
-        {achievements.map((achievement) => (
-          <li
-            key={achievement.id}
-            className={achievement.id % 3 === 0 ? 'achievement-multiple-of-three' : undefined}
-          >
-            <strong>{achievement.name}</strong>: {achievement.unlock_condition}
-          </li>
-        ))}
+      <ul className="achievements-list">
+        {achievements.map((achievement) => {
+          const isUnlocked = unlockedAchievementIds.has(achievement.id);
+          return (
+            <li
+              key={achievement.id}
+              className={`achievement-card${isUnlocked ? ' achievement-unlocked' : ''}`}
+            >
+              <strong className="achievement-card__name">{achievement.name}</strong>
+              <span>{achievement.unlock_condition}</span>
+              {isUnlocked && <span className="achievement-card__status">Unlocked</span>}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

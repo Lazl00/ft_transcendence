@@ -37,10 +37,15 @@ function isPlayerMatchList(value: unknown): value is PlayerMatch[] {
   );
 }
 
-function formatDateTime(value: string | null): string {
+function formatMatchDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString();
+}
+
+function formatDuration(value: string | null): string {
   if (!value) return '—';
-  // return new Date(value).toLocaleString();
-  return (value + " sec");
+  return `${value} sec`;
 }
 
 function StatsPage({ player }: StatsPageProps) {
@@ -103,10 +108,9 @@ function StatsPage({ player }: StatsPageProps) {
             <thead>
               <tr>
                 <th>Match</th>
+                <th>Date</th>
                 <th>Game mode</th>
                 <th>Status</th>
-                {/* <th>Started</th>
-                <th>Finished</th> */}
                 <th>Time</th>
                 <th>Result</th>
               </tr>
@@ -115,11 +119,10 @@ function StatsPage({ player }: StatsPageProps) {
               {matches.map((match) => (
                 <tr key={match.match_id}>
                   <td>Game {match.match_id}</td>
+                  <td>{formatMatchDate(match.started_at)}</td>
                   <td>{match.gamemode}</td>
                   <td>{match.status}</td>
-                  {/* <td>{formatDateTime(match.started_at)}</td>
-                  <td>{formatDateTime(match.finished_at)}</td> */}
-                  <td>{formatDateTime(match.time_taken)}</td>
+                  <td>{formatDuration(match.time_taken)}</td>
                   <td>
                     {match.status !== 'FINISHED'
                       ? 'No result'

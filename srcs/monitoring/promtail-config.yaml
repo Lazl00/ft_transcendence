@@ -15,4 +15,4 @@ scrape_configs:
           - localhost
         labels:
           job: transcendance
-          __path__: /var/log/pods/*/*/*.log
+          __path__: /var/log/app/*.log

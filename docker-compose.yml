@@ -16,7 +16,6 @@ services:
 
   database:
     image: docker.io/library/postgres:16-alpine
-    image: docker.io/library/postgres:16-alpine
     restart: unless-stopped
     container_name: database-sql
     environment:
@@ -46,10 +45,7 @@ services:
 
   loki:
     image: docker.io/grafana/loki:3.2.0
-    image: docker.io/grafana/loki:3.2.0
     container_name: loki
-    # Rootless Podman creates empty named volumes as root-owned, so Loki must be able to initialize /loki.
-    user: "0"
     ports:
       - "3100:3100"
     volumes:
@@ -60,7 +56,6 @@ services:
       - internal-network
 
   grafana:
-    image: docker.io/grafana/grafana:13.3.1
     image: docker.io/grafana/grafana:13.3.1
     container_name: grafana
     ports:
@@ -78,13 +73,11 @@ services:
   promtail:
     image: docker.io/grafana/promtail:3.2.0
     container_name: promtail
-  promtail:
-    image: docker.io/grafana/promtail:3.2.0
-    container_name: promtail
     restart: unless-stopped
     volumes:
       - ./srcs/monitoring/promtail-config.yaml:/etc/promtail/config.yaml:ro
       - promtail-data:/tmp
+      - logs_data:/var/log/app:ro  # <-- Montage du volume partagé en lecture seule
     command: -config.file=/etc/promtail/config.yaml
     networks:
       - internal-network
@@ -95,7 +88,6 @@ volumes:
   postgresql_data:
   loki-data:
   grafana-data:
-  promtail-data:
   promtail-data:
   avatars_data:
   logs_data:

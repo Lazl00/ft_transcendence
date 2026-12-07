@@ -11,6 +11,8 @@ services:
       - "8080:443"
     networks:
       - internal-network
+    volumes:
+      - logs_data:/var/log/nginx
 
   database:
     image: docker.io/library/postgres:16-alpine
@@ -77,6 +79,7 @@ services:
     volumes:
       - ./srcs/monitoring/promtail-config.yaml:/etc/promtail/config.yaml:ro
       - promtail-data:/tmp
+      - logs_data:/var/log/app:ro  # <-- Montage du volume partagé en lecture seule
     command: -config.file=/etc/promtail/config.yaml
     networks:
       - internal-network
@@ -89,6 +92,7 @@ volumes:
   grafana-data:
   promtail-data:
   avatars_data:
+  logs_data:
 
 networks:
   internal-network:

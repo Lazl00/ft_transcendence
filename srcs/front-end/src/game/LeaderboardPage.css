@@ -1,0 +1,35 @@
+.leaderboard-page {
+  width: min(calc(100% - 2rem), 760px);
+  margin: 0 auto 4rem;
+  color: white;
+  font-family: 'Press Start 2P', monospace;
+}
+
+.leaderboard-page h2 {
+  margin: 0 0 1.5rem;
+}
+
+.leaderboard-table-wrapper {
+  overflow-x: auto;
+}
+
+.leaderboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: #29344e;
+}
+
+.leaderboard-table th,
+.leaderboard-table td {
+  padding: 1rem;
+  border: 1px solid #53627d;
+  text-align: left;
+}
+
+.leaderboard-table thead {
+  color: rgb(83, 212, 99);
+}
+
+.leaderboard-table tbody tr:first-child {
+  color: #ffb940;
+}

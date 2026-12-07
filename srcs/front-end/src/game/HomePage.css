@@ -22,6 +22,36 @@ h2 {
     background-color: #29344e;
 }
 
+.profile-username-form {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
+.profile-username-form input,
+.profile-username-form button {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.75rem;
+    font: inherit;
+}
+
+.profile-username-form input {
+    min-width: 0;
+}
+
+.profile-username-form button {
+    color: white;
+    background-color: #4f46e5;
+    border: none;
+    cursor: pointer;
+}
+
+.profile-username-form button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
 .profile-card dl {
     display: grid;
     gap: 0.75rem;

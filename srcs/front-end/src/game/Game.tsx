@@ -34,7 +34,7 @@ export default function Game({ playerId, onResultSaved }: GameProps) {
             default: 'arcade',
             arcade: {
                 gravity: { x: 0, y: 1500 },
-                debug: false
+                debug: true
             }
 }
         });

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '../api';
 import type { PlayerSession } from './PlayerSession';
+import './ProfilePage.css';
 
 interface PlayerProfile {
   id: number;
@@ -139,7 +140,7 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
               onChange={(event) => setUsername(event.target.value)}
               disabled={isSaving}
             />
-            <button type="submit" disabled={isSaving}>
+            <button className="save-button" type="submit" disabled={isSaving}>
               {isSaving ? 'Saving...' : 'Save username'}
             </button>
             {saveMessage && <p role="status">{saveMessage}</p>}

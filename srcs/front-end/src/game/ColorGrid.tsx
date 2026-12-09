@@ -3,7 +3,7 @@ import { tileTextures } from './tileTextures';
 //import { map_gen } from "./map_gen/map_gen.js";
 
 // Defining the types for the tile codes and the game map
-export type TileCode = 'W' | 'E' | 'G' | 'P' | 'S' | 'F' | 'R';
+export type TileCode = 'W' | 'E' | 'T' | 'G' | 'P' | 'S' | 'F' | 'R';
 export type GameMap = TileCode[][];
 
 
@@ -28,6 +28,7 @@ export type GameMap = TileCode[][];
 const tileColors: Record<TileCode, string> = {
     W: '#705740',
     E: '#929394',
+    T: '#7c7154',
     G: '#272626',
     P: '#f05454',
     S: '#4e4ec8',

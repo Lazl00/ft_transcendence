@@ -33,6 +33,22 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
                 </>;
+            case 'game-mode':
+                return <>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                    <section className="game-mode-selection" aria-labelledby="game-mode-title">
+                        <h2 id="game-mode-title">Choose a game mode</h2>
+                        <div className="game-mode-options">
+                            <button className="menu-button" onClick={() => setCurrentView('new-game')}>
+                                Solo
+                            </button>
+                            <button className="menu-button" type="button" disabled>
+                                Online (coming soon)
+                            </button>
+                        </div>
+                    </section>
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                </>;
             case 'new-game':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />

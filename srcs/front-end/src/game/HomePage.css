@@ -6,6 +6,27 @@
     font-family: 'Press Start 2P', monospace;
 }
 
+.game-mode-selection {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2rem;
+    padding: 2rem 1rem;
+}
+
+.game-mode-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
+}
+
+.game-mode-options .menu-button:disabled {
+    background-color: #55596b;
+    color: #c2c4cd;
+    cursor: not-allowed;
+}
+
 h2 {
     font-size: 1.5rem;
     margin: 0;

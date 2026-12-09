@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import Game from './Game';
 import './HomePage.css';
 //import ColorGrid, { placeholderMap } from './ColorGrid';
@@ -19,9 +19,34 @@ interface HomePageProps {
     onPlayerUpdate: (player: PlayerSession) => void;
 }
 
+const screens: Screen[] = [
+    'menu',
+    'game-mode',
+    'new-game',
+    'replay',
+    'stats',
+    'shop',
+    'profile',
+    'achievement',
+    'inventory',
+    'leaderboard',
+];
+
+function isScreen(value: string | null): value is Screen {
+    return screens.some((screen) => screen === value);
+}
+
 function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
-    const [currentView, setCurrentView] = useState<Screen>('menu');
+    const storageKey = `transcendence.currentView.${player.id}`;
+    const [currentView, setCurrentView] = useState<Screen>(() => {
+        const savedView = window.sessionStorage.getItem(storageKey);
+        return isScreen(savedView) ? savedView : 'menu';
+    });
     const [balanceRefreshKey, setCounter] = useState(0); // Dummy state to force re-render when needed
+
+    useEffect(() => {
+        window.sessionStorage.setItem(storageKey, currentView);
+    }, [currentView, storageKey]);
 
     const onResultSaved = useCallback(() => setCounter((prev) => prev + 1), []); // Function to force re-render
 

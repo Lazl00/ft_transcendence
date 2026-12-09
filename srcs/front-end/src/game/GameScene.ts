@@ -17,7 +17,12 @@ const TILE = 48;
 // AJUSTABLE : si tu changes la hauteur, vérifie aussi startY (le joueur apparaît à mi-cellule).
 const PLAYER_WIDTH = 32;
 const PLAYER_HEIGHT = 42;
- 
+
+// Plateformes traversables par le bas. Cellule 'T' de la matrice.
+const ONE_WAY = 'T';
+const ONE_WAY_THICKNESS = 14;       // px, fine bande en haut de la cellule
+const ONE_WAY_COLOR = 0x8888aa;     // couleur de secours tant qu'il n'y a pas de texture
+
 // Hitbox des piques, plus petite que le dessin pour rester "fair".
 // AJUSTABLE : augmente SPIKE_INSET / SPIKE_TIP_MARGIN pour rendre les piques plus clémentes.
 const SPIKE_INSET = 6;                  // px retirés de chaque côté
@@ -181,6 +186,7 @@ export default class GameScene extends Phaser.Scene
     private player!: Phaser.GameObjects.Rectangle;
     private platforms!: Phaser.Physics.Arcade.StaticGroup;
     private hazards: Phaser.GameObjects.Zone[] = [];
+    private oneWayPlatforms!: Phaser.Physics.Arcade.StaticGroup;
     private finishLine?: Phaser.GameObjects.Zone;
     private timerText!: Phaser.GameObjects.Text;
     private konamiImage?: Phaser.GameObjects.Image;
@@ -314,6 +320,7 @@ export default class GameScene extends Phaser.Scene
         this.cameras.main.setBackgroundColor('#171923');
  
         this.platforms = this.physics.add.staticGroup();
+        this.oneWayPlatforms = this.physics.add.staticGroup();   // avant buildLevel
         this.hazards = [];
         this.buildLevel(map);
  
@@ -338,10 +345,30 @@ export default class GameScene extends Phaser.Scene
  
         // Collisions
         this.physics.add.collider(this.player, this.platforms);
-        this.physics.add.overlap(this.player, this.hazards, () => this.die());
+        this.physics.add.collider(
+            this.player,
+            this.oneWayPlatforms,
+            undefined,
+            (playerObj, platformObj) => {
+                const p = (playerObj as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.Body;
+                const s = (platformObj as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.StaticBody;
+                // Collision seulement si on descend ET si on était au-dessus à la frame précédente
+                return p.velocity.y >= 0 && p.prev.y + p.height <= s.top + 4;
+            }
+        );
+
+        for (const hazard of this.hazards)
+        {
+            this.physics.add.overlap(this.player, hazard, () => {
+                this.die();
+            });
+        }
+        
         if (this.finishLine)
         {
-            this.physics.add.overlap(this.player, this.finishLine, () => this.finishGame());
+            this.physics.add.overlap(this.player, this.finishLine, () => {
+                this.finishGame();
+            });
         }
  
         // Caméra : suit le joueur sur les 2 axes (la map est plus haute que l'écran)
@@ -664,6 +691,7 @@ export default class GameScene extends Phaser.Scene
         this.buildStartAndFinish(map);
         this.buildTileVisuals(map);
         this.buildSolidBodies(map);
+        this.buildOneWayPlatforms(map);   // nouveau
         this.buildSpikes(map);
     }
  
@@ -751,6 +779,43 @@ export default class GameScene extends Phaser.Scene
                 const block = this.add.rectangle(x + w / 2, y + h / 2, w, h).setVisible(false);
                 this.physics.add.existing(block, true);
                 this.platforms.add(block);
+            }
+        }
+    }
+
+    // Plateformes traversables : on fusionne uniquement à l'horizontale (une bande fine en haut de la cellule)
+    private buildOneWayPlatforms(map: GameMap)
+    {
+        const rows = map.length;
+        const cols = map[0].length;
+
+        for (let r = 0; r < rows; r++)
+        {
+            let c = 0;
+            while (c < cols)
+            {
+                if (map[r][c] !== ONE_WAY)
+                {
+                    c++;
+                    continue;
+                }
+
+                let width = 0;
+                while (c + width < cols && map[r][c + width] === ONE_WAY)
+                {
+                    width++;
+                }
+
+                const w = width * TILE;
+                const x = cellLeft(c) + w / 2;
+                const y = cellTop(r, rows) + ONE_WAY_THICKNESS / 2;
+
+                // Visuel + physique sur le même rectangle
+                const block = this.add.rectangle(x, y, w, ONE_WAY_THICKNESS, ONE_WAY_COLOR);
+                this.physics.add.existing(block, true);
+                this.oneWayPlatforms.add(block);
+
+                c += width;
             }
         }
     }

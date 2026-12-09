@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@fastify/websocket": "^11.3.8",
     "phaser": "^4.2.1"
   }
 }

@@ -11,8 +11,16 @@ clients:
 scrape_configs:
   - job_name: containers
     static_configs:
-      - targets:
-          - localhost
+      - targets: [localhost]
         labels:
           job: transcendance
           __path__: /var/log/app/*.log
+    pipeline_stages:
+      - regex:
+          source: filename
+          expression: "/var/log/app/(?P<service>[^/]+)\\.log$"
+      - regex:
+          expression: '(?i)\b(?P<level>error|warn|warning|info|debug)\b'
+      - labels:
+          service:
+          level:

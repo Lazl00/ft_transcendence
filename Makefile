@@ -1,5 +1,6 @@
 COMPOSE = docker compose
-MONITORING_CONTAINER = --profile monitoring	
+MONITORING_CONTAINER = --profile monitoring
+DB_NAME = database-sql
 
 .PHONY: all up down re build logs clean mon mon-up mon-down mon-re mon-logs mon-clean
 
@@ -21,6 +22,9 @@ logs:
 	$(COMPOSE) logs -f
 
 clean:
+	$(COMPOSE) down --remove-orphans --rmi local
+
+fclean:
 	$(COMPOSE) down --remove-orphans -v --rmi local
 
 # -- La Partie Monitoring pour que je puisse la lancer seulement de mon cote
@@ -41,3 +45,10 @@ mon-logs:
 
 mon-clean:
 	$(COMPOSE) $(MONITORING_CONTAINER) down --rmi --remove-orphans -v --rmi local
+
+# --- pour supprimer les volumes sauf la DB
+
+clean-keep-db: clean mon-clean
+	@for vol in $$(docker volume ls -q | grep -v "^$(DB_VOLUME)$$"); do \
+		docker volume rm "$$vol" 2>/dev/null || true; \
+	done

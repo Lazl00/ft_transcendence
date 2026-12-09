@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { apiFetch } from '../api';
 import type { PlayerSession } from './PlayerSession';
 import './ProfilePage.css';
@@ -9,6 +9,7 @@ interface PlayerProfile {
   level: number;
   xp: number;
   money: number;
+  avatar_path: string;
 }
 
 function isPlayerProfile(value: unknown): value is PlayerProfile {
@@ -23,12 +24,17 @@ function isPlayerProfile(value: unknown): value is PlayerProfile {
     && 'xp' in value
     && typeof value.xp === 'number'
     && 'money' in value
-    && typeof value.money === 'number';
+    && typeof value.money === 'number'
+    && 'avatar_path' in value
+    && typeof value.avatar_path === 'string';
 }
+
+const MAX_AVATAR_SIZE = 2 * 1024 * 1024;
 
 interface ProfilePageProps {
   player: PlayerSession;
   onPlayerUpdate: (player: PlayerSession) => void;
+  onAvatarUpdated: () => void;
 }
 
 async function readErrorMessage(response: Response, fallback: string): Promise<string> {
@@ -43,13 +49,18 @@ async function readErrorMessage(response: Response, fallback: string): Promise<s
   return fallback;
 }
 
-function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
+function ProfilePage({ player, onPlayerUpdate, onAvatarUpdated }: ProfilePageProps) {
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [username, setUsername] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [avatarMessage, setAvatarMessage] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -121,6 +132,56 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
     }
   }
 
+  function handleAvatarChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    setAvatarFile(file);
+    setAvatarError(null);
+    setAvatarMessage(null);
+
+    if (file && file.size > MAX_AVATAR_SIZE) {
+      setAvatarFile(null);
+      setAvatarError('Avatar must be 2 MB or less.');
+    }
+  }
+
+  async function handleAvatarSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!avatarFile) return;
+
+    setAvatarError(null);
+    setAvatarMessage(null);
+    setIsUploadingAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append('avatar', avatarFile);
+      const response = await apiFetch(`/api/players/${player.id}/avatar`, {
+        method: 'PUT',
+        body: formData,
+      });
+      if (!response.ok) {
+        throw new Error(await readErrorMessage(
+          response,
+          `Could not upload profile picture (HTTP ${response.status}).`,
+        ));
+      }
+
+      const result: unknown = await response.json();
+      if (!isPlayerProfile(result) || result.id !== player.id) {
+        throw new Error('The server returned an unexpected player profile.');
+      }
+
+      setProfile(result);
+      setAvatarFile(null);
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+      onAvatarUpdated();
+      setAvatarMessage('Profile picture updated.');
+    } catch (uploadError) {
+      setAvatarError(uploadError instanceof Error ? uploadError.message : 'Could not upload profile picture.');
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  }
+
   return (
     <section className="profile-card" aria-labelledby="profile-title">
       <h2 id="profile-title">Player Profile</h2>
@@ -128,6 +189,28 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
       {error && <p role="alert">{error}</p>}
       {profile && (
         <>
+          <form className="profile-avatar-form" onSubmit={handleAvatarSubmit}>
+            <img
+              className="profile-avatar"
+              src={profile.avatar_path}
+              alt={`${profile.username}'s profile`}
+            />
+            <label htmlFor="profile-avatar">Profile picture</label>
+            <input
+              ref={avatarInputRef}
+              id="profile-avatar"
+              name="avatar"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleAvatarChange}
+              disabled={isUploadingAvatar}
+            />
+            <button className="save-button" type="submit" disabled={!avatarFile || isUploadingAvatar}>
+              {isUploadingAvatar ? 'Uploading...' : 'Upload picture'}
+            </button>
+            {avatarError && <p role="alert">{avatarError}</p>}
+            {avatarMessage && <p role="status">{avatarMessage}</p>}
+          </form>
           <form className="profile-username-form" onSubmit={handleUsernameSubmit}>
             <label htmlFor="profile-username">Username</label>
             <input

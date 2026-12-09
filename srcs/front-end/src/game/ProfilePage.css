@@ -1,3 +1,23 @@
 .save-button {
   margin-bottom: 10px;
 }
+
+.profile-avatar-form {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.profile-avatar {
+  width: 8rem;
+  height: 8rem;
+  border: 3px solid rgb(83, 212, 99);
+  border-radius: 50%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.profile-avatar-form input {
+  max-width: 100%;
+}

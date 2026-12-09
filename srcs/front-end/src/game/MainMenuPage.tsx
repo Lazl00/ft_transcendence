@@ -16,6 +16,7 @@ interface PlayerBalance {
   id: number;
   money: number;
   xp: number;
+  avatar_path: string;
 }
 
 function isPlayerBalance(value: unknown): value is PlayerBalance {
@@ -24,7 +25,9 @@ function isPlayerBalance(value: unknown): value is PlayerBalance {
     && 'id' in value
     && typeof value.id === 'number'
     && 'money' in value
-    && typeof value.money === 'number';
+    && typeof value.money === 'number'
+    && 'avatar_path' in value
+    && typeof value.avatar_path === 'string';
 }
 
 function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKey }: HomeScreenProps) {
@@ -34,12 +37,15 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
   const [isLoadingExperience, setIsLoadingExperience] = useState(true);
   const [coinError, setCoinError] = useState<string | null>(null);
   const [experienceError, setExperienceError] = useState<string | null>(null);
+  const [avatarPath, setAvatarPath] = useState<string | null>(null);
+  const [isLoadingAvatar, setIsLoadingAvatar] = useState(true);
 
   useEffect(() => {
     const controller = new AbortController();
 
     async function loadCoinCount() {
       setIsLoadingCoins(true);
+      setIsLoadingAvatar(true);
       setCoinError(null);
 
       try {
@@ -59,6 +65,7 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
         setCoinCount(result.money);
         setExperienceError(null);
         setExperience(result.xp);
+        setAvatarPath(result.avatar_path);
       } catch (loadError) {
         if (controller.signal.aborted) return;
         setCoinError(loadError instanceof Error ? loadError.message : 'Could not load player balance.');
@@ -66,6 +73,7 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
         if (!controller.signal.aborted) {
           setIsLoadingCoins(false);
           setIsLoadingExperience(false);
+          setIsLoadingAvatar(false);
         }
       }
     }
@@ -101,10 +109,18 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
           </button>
         </div>
         {screen !== 'new-game' && (
-          <h1 className="home-title">Pokipo</h1>
+          <h1 className="home-title">
+            <button className="title-button" type="button" aria-label="Go to the main menu" onClick={() => onSelectView('menu')}>
+              Pokipo
+            </button>
+          </h1>
         )}
         {screen === 'new-game' && (
-          <p className="small-title">Pokipo</p>
+          <p className="small-title">
+            <button className="title-button" type="button" aria-label="Go to the main menu" onClick={() => onSelectView('menu')}>
+              Pokipo
+            </button>
+          </p>
         )}
         <div className="menu-side menu-right">
           <div className="player-identity">
@@ -117,7 +133,7 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
             onClick={() => onSelectView('profile')}
             aria-label={`View ${player.username}'s profile`}
           >
-            <img className="player-avatar" src="/imgs/skins/skin_base-32x.png" alt="Player avatar" />
+            <img className="player-avatar" src={isLoadingAvatar ? "/imgs/skins/skin_base-32x.png" : avatarPath || "/imgs/skins/skin_base-32x.png"} alt="Player avatar" />
           </button>
           <p className="experience" aria-label={`${player.username}'s experience`}>
             {isLoadingExperience ? '...' : experience === null ? '—' : experience}XP 

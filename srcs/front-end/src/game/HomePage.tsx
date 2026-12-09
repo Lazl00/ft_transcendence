@@ -121,7 +121,11 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
             case 'profile':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
-                    <ProfilePage player={player} onPlayerUpdate={onPlayerUpdate} />
+                    <ProfilePage
+                        player={player}
+                        onPlayerUpdate={onPlayerUpdate}
+                        onAvatarUpdated={onResultSaved}
+                    />
                     <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             default:

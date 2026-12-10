@@ -20,7 +20,7 @@ const FRAME_HEIGHT = 48;
 // Le nombre d'images est détecté tout seul.
 // repeat : -1 = en boucle, 0 = une seule fois
 const ANIMATIONS = {
-    idle:       { frameRate: 3,  repeat: -1 },
+    idle:       { frameRate: 1,  repeat: -1 },
     run:        { frameRate: 12, repeat: -1 },
     jump:       { frameRate: 12, repeat: 0 },
     doubleJump: { frameRate: 16, repeat: -1 },
@@ -36,8 +36,8 @@ const NAMES = Object.keys(ANIMATIONS) as AnimName[];
 
 // Les placeholders sont blancs, la teinte leur donne leur couleur.
 // Avec tes sprites en couleur, mets NORMAL_TINT à 0xffffff.
-const NORMAL_TINT = 0x48a9ff;
-const NO_DOUBLE_JUMP_TINT = 0x41647D;
+const NORMAL_TINT = 0xffffff;
+const NO_DOUBLE_JUMP_TINT = 0x66869A;
 
 export default class PlayerAnimator
 {
@@ -83,8 +83,9 @@ export default class PlayerAnimator
         // Le rectangle reste la hitbox, le sprite le remplace à l'écran
         target.setVisible(false);
 
-        // Origine en bas au centre : les pieds restent alignés avec la hitbox
-        this.sprite = scene.add.sprite(target.x, target.y, 'player-idle').setOrigin(0.5, 1);
+        this.sprite = scene.add.sprite(target.x, target.y, 'player-idle')
+        .setOrigin(0.5, 1)
+        .setScale(1.5);
 
         // POST_UPDATE : après la physique, pour éviter un décalage d'une image
         scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.update, this);

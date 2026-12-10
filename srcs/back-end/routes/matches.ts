@@ -62,6 +62,10 @@ const matchesRoutes: FastifyPluginAsync = async (app) => {
     app.patch<{ Params: { id: number }, Body: { finished_at: string, status: MatchEndStatus, players?: MatchPlayerResult[] } }>(
         '/match_history/:id', { schema: updateMatchSchema }, async (req, reply) => {
         const { finished_at, status, players = [] } = req.body;
+        // A player can only record their own result: the game is solo for now,
+        // a multiplayer mode would have the server report the results itself
+        if (players.some((p) => p.id !== req.playerId))
+            return reply.code(403).send({ statusCode: 403, error: 'Forbidden', message: 'You can only record your own result' });
         try {
             const result = await app.pg.transact(async (client) => {
                 const { rows: [match] } = await client.query(

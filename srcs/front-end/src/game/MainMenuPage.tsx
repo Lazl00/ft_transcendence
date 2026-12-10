@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 import './MainMenuPage.css';
 import type { Screen } from './PageTypes';
 import type { PlayerSession } from './PlayerSession';
@@ -43,7 +44,7 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
 
       try {
         // Fetch by the logged-in player's ID instead of showing the first player's balance.
-        const response = await fetch(`/api/players/${player.id}`, { signal: controller.signal });
+        const response = await apiFetch(`/api/players/${player.id}`, { signal: controller.signal });
 
         if (!response.ok) {
           throw new Error(`Could not load player balance (HTTP ${response.status}).`);
@@ -80,6 +81,24 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
           <button className="menu-button nav-button" onClick={() => onSelectView('stats')}><i className="fa-solid fa-list"></i></button>
           <button className="menu-button nav-button" onClick={() => onSelectView('replay')}><i className="fa-solid fa-arrow-rotate-left"></i></button>
           <button className="menu-button nav-button" onClick={() => onSelectView('achievement')}><i className="fa-solid fa-trophy"></i></button>
+          <button
+            className="menu-button nav-button"
+            type="button"
+            aria-label="Inventory"
+            title="Inventory"
+            onClick={() => onSelectView('inventory')}
+          >
+            <i className="fa-solid fa-box"></i>
+          </button>
+          <button
+            className="menu-button nav-button"
+            type="button"
+            aria-label="Leaderboard"
+            title="Leaderboard"
+            onClick={() => onSelectView('leaderboard')}
+          >
+            <i className="fa-solid fa-ranking-star"></i>
+          </button>
         </div>
         {screen !== 'new-game' && (
           <h1 className="home-title">Pokipo</h1>
@@ -113,7 +132,7 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
       {coinError && <p role="alert">{coinError}</p>}
       {experienceError && <p role="alert">{experienceError}</p>}
       {screen === 'menu' && (
-        <button className="menu-button play-button" onClick={() => onSelectView('new-game')}><i className="fa-solid fa-play"></i></button>
+        <button className="menu-button play-button" onClick={() => onSelectView('game-mode')}><i className="fa-solid fa-play"></i></button>
       )}
     </div>
   );

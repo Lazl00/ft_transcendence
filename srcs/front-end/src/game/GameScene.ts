@@ -1,20 +1,91 @@
 import Phaser from 'phaser';
+import { apiFetch } from '../api';
 import { tileTextures } from './tileTextures';
 import { getVariant, pickTexture } from './tileVariants';
 import { map_gen } from './map_gen/map_gen.js';
 import type { GameMap } from './ColorGrid.js';
 import PlayerAnimator from './PlayerAnimator';
-
-// Size (in px) of one matrix cell. Player is 32x48, so 1 cell = player height.
+ 
+/* ========================================================================== */
+/*  CONSTANTES                                                                */
+/* ========================================================================== */
+ 
+// Taille (px) d'une cellule de la matrice. Le sprite fait 32x48 : 1 cellule = la hauteur du joueur.
 const TILE = 48;
+ 
+// Hitbox du joueur. Le sprite fait 32x48, la hitbox est un peu plus basse (42) pour être plus tolérante.
+// AJUSTABLE : si tu changes la hauteur, vérifie aussi startY (le joueur apparaît à mi-cellule).
+const PLAYER_WIDTH = 32;
+const PLAYER_HEIGHT = 42;
 
+// Plateformes traversables par le bas. Cellule 'T' de la matrice.
+const ONE_WAY = 'T';
+const ONE_WAY_THICKNESS = 14;       // px, fine bande en haut de la cellule
+const ONE_WAY_COLOR = 0x8888aa;     // couleur de secours tant qu'il n'y a pas de texture
+
+// Hitbox des piques, plus petite que le dessin pour rester "fair".
+// AJUSTABLE : augmente SPIKE_INSET / SPIKE_TIP_MARGIN pour rendre les piques plus clémentes.
+const SPIKE_INSET = 6;                  // px retirés de chaque côté
+const SPIKE_TIP_MARGIN = TILE * 0.35;   // px retirés en haut (la pointe)
+ 
+// Réglages de gameplay. Tout ce qui "se ressent" se règle ici.
+const TUNING = {
+    walkSpeed: 330,
+ 
+    jumpSpeed: 560,
+    coyoteTime: 100,        // ms pendant lesquelles on peut encore sauter après avoir quitté le sol
+    jumpBufferTime: 120,    // ms pendant lesquelles un appui sur saut est mémorisé avant l'atterrissage
+ 
+    glideSpeed: 80,         // vitesse de chute maximale pendant le glide
+ 
+    dashCooldown: 500,      // ms, uniquement pour le dash au sol (en l'air : 1 dash par saut)
+    dashDuration: 150,      // ms
+    dashSpeed: 650,
+ 
+    fastFallStartRatio: 0.66,   // part de la hauteur de saut à partir de laquelle le fast fall se débloque
+    fastFallAcceleration: 3500,
+ 
+    // DOIT correspondre à physics.arcade.gravity.y dans la config du Phaser.Game.
+    // Sert uniquement à calculer la hauteur max d'un saut pour le fast fall.
+    gravityY: 1500
+};
+ 
 const PIXEL_FONT = '"Press Start 2P"';
+ 
 const KONAMI_CODE = [
     'arrowup', 'arrowup', 'arrowdown', 'arrowdown',
     'arrowleft', 'arrowright', 'arrowleft', 'arrowright',
     'b', 'a', 'enter'
 ];
-
+ 
+// Cellules solides de la matrice et leur couleur de secours (si aucune texture n'est trouvée)
+//  W = murs / sol, R = plafond, G = sol / plateformes
+const SOLID_COLORS: Record<string, number> = {
+    W: 0x444466,
+    R: 0x3b3b5a,
+    G: 0x666688
+};
+ 
+type Mode = 'solo' | 'online';
+ 
+// Ce que le joueur fait pendant UNE frame (lu une seule fois dans update)
+type FrameInput = {
+    left: boolean;
+    right: boolean;
+    down: boolean;
+    jumpPressed: boolean;
+    jumpHeld: boolean;      // maintenu (sert au glide)
+    dashPressed: boolean;
+};
+ 
+/* ========================================================================== */
+/*  FONCTIONS UTILITAIRES                                                     */
+/* ========================================================================== */
+ 
+// Ligne 0 de la matrice = le BAS du niveau (l'axe y de la matrice monte, celui de l'écran descend)
+const cellLeft = (col: number) => col * TILE;
+const cellTop = (row: number, rows: number) => (rows - 1 - row) * TILE;
+ 
 function isMatchStartResponse(value: unknown): value is { id: number }
 {
     return typeof value === 'object'
@@ -24,26 +95,31 @@ function isMatchStartResponse(value: unknown): value is { id: number }
         && Number.isInteger(value.id)
         && value.id > 0;
 }
-
-// Solid cells of the matrix and their colour
-//  W = border walls / floor, R = roof, G = ground / platforms
-const SOLID_COLORS: Record<string, number> = {
-    W: 0x444466,
-    R: 0x3b3b5a,
-    G: 0x666688
-};
-
+ 
+// 83450 ms -> "01:23.45"
+function formatTime(ms: number): string
+{
+    const total = Math.floor(ms / 10);
+    const minutes = Math.floor(total / 6000);
+    const seconds = Math.floor((total % 6000) / 100);
+    const centiseconds = total % 100;
+ 
+    return `${String(minutes).padStart(2, '0')}:`
+        + `${String(seconds).padStart(2, '0')}.`
+        + `${String(centiseconds).padStart(2, '0')}`;
+}
+ 
 type CellRect = { col: number; row: number; width: number; height: number };
-
-// Merges neighbouring cells that pass `test` into as few rectangles as possible.
-// (One big static body instead of many small ones avoids the player snagging on tile seams.)
+ 
+// Fusionne les cellules voisines qui passent `test` en un minimum de rectangles.
+// (Un gros corps statique plutôt que plein de petits évite que le joueur accroche aux jointures.)
 function mergeCells(map: GameMap, test: (cell: string) => boolean): CellRect[]
 {
     const rows = map.length;
     const cols = map[0].length;
     const used: boolean[][] = Array.from({ length: rows }, () => Array(cols).fill(false));
     const rects: CellRect[] = [];
-
+ 
     for (let r = 0; r < rows; r++)
     {
         for (let c = 0; c < cols; c++)
@@ -52,13 +128,15 @@ function mergeCells(map: GameMap, test: (cell: string) => boolean): CellRect[]
             {
                 continue;
             }
-
+ 
+            // On étire d'abord vers la droite...
             let width = 1;
             while (c + width < cols && !used[r][c + width] && test(map[r][c + width]))
             {
                 width++;
             }
-
+ 
+            // ...puis vers le haut tant que toute la ligne est valide
             let height = 1;
             let canGrow = true;
             while (canGrow && r + height < rows)
@@ -76,7 +154,7 @@ function mergeCells(map: GameMap, test: (cell: string) => boolean): CellRect[]
                     height++;
                 }
             }
-
+ 
             for (let dr = 0; dr < height; dr++)
             {
                 for (let dc = 0; dc < width; dc++)
@@ -84,67 +162,40 @@ function mergeCells(map: GameMap, test: (cell: string) => boolean): CellRect[]
                     used[r + dr][c + dc] = true;
                 }
             }
-
+ 
             rects.push({ col: c, row: r, width, height });
         }
     }
-
+ 
     return rects;
 }
-
+ 
+/* ========================================================================== */
+/*  SCÈNE                                                                     */
+/* ========================================================================== */
+ 
 export default class GameScene extends Phaser.Scene
 {
-    private konamiInput: string[] = [];
-    private konamiImage?: Phaser.GameObjects.Image;
-
-    private coyoteTime = 100;
-    private jumpBufferTime = 120;
-    private jumpSpeed = 510;
-
-    private isGliding: boolean = false;
-    private glideSpeed: number = 100;
-
-    private dashCooldown = 500;
-    private dashDuration = 150;
-    private dashSpeed = 650;
-
-    private jumpStartY = 0;
-    private fastFallStartRatio = 0.66;
-    private canFastFall = false;
-    private fastFallAcceleration = 3500;
-
-    private coyoteTimer = 0;
-    private jumpBufferTimer = 0;
-    private dashCooldownTimer = 0;
-    private dashTimer = 0;
-
-    private has_double_jump = true;
-    private has_air_dash = true;
-    private isDashing = false;
-
-    private facingDirection = 1;
-    private dashDirection = 1;
-
-    // Chronomètre
-    private timerText!: Phaser.GameObjects.Text;
-    private elapsedTime = 0;
-
-    // Finish Line
-    private finishLine!: Phaser.GameObjects.Zone;
-    private hasFinished = false;
+    // --- Paramètres (fixés au démarrage, jamais remis à zéro) ---
     private readonly playerId: number;
     private readonly onResultSaved: () => void;
-    private matchIdPromise: Promise<number | null> | null = null;
-    private matchStartError: string | null = null;
-
+    private seed = 0;
+    private mode: Mode = 'solo';
+ 
+    // --- Objets Phaser (créés dans create) ---
     private player!: Phaser.GameObjects.Rectangle;
     private platforms!: Phaser.Physics.Arcade.StaticGroup;
     private hazards: Phaser.GameObjects.Zone[] = [];
-
-    // Spawn point (cell 'S' of the matrix)
+    private oneWayPlatforms!: Phaser.Physics.Arcade.StaticGroup;
+    private finishLine?: Phaser.GameObjects.Zone;
+    private timerText!: Phaser.GameObjects.Text;
+    private konamiImage?: Phaser.GameObjects.Image;
+ 
+    // Point d'apparition (cellule 'S' de la matrice)
     private startX = 0;
     private startY = 0;
-
+ 
+    // --- Touches ---
     // AZERTY : ZQSD
     private keys!: {
         up: Phaser.Input.Keyboard.Key;
@@ -152,178 +203,248 @@ export default class GameScene extends Phaser.Scene
         left: Phaser.Input.Keyboard.Key;
         right: Phaser.Input.Keyboard.Key;
     };
-
-    // QWERTY : WASD (seulement W et A diffèrent de ZQSD)
+    // QWERTY : WASD (seuls W et A diffèrent de ZQSD)
     private altKeys!: {
         up: Phaser.Input.Keyboard.Key;
         left: Phaser.Input.Keyboard.Key;
     };
-
-    // Flèches directionnelles
+    // Flèches + espace
     private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
-
-    // Touche de dash : SHIFT
+    // Dash : SHIFT
     private dashKey!: Phaser.Input.Keyboard.Key;
-
-    constructor(playerId: number, onResultSaved: () => void)
+ 
+    // --- État de jeu : TOUT ce bloc est initialisé dans resetState() ---
+    // (Phaser réutilise le même objet de scène à chaque relance, d'où le reset à chaque init.)
+    private elapsedTime!: number;
+    private hasFinished!: boolean;
+ 
+    private isDashing!: boolean;
+    private isGliding!: boolean;
+    private canFastFall!: boolean;
+    private has_double_jump!: boolean;
+    private has_air_dash!: boolean;
+ 
+    private coyoteTimer!: number;
+    private jumpBufferTimer!: number;
+    private dashCooldownTimer!: number;
+    private dashTimer!: number;
+    private jumpStartY!: number;
+ 
+    private facingDirection!: number;   // 1 = droite, -1 = gauche
+    private dashDirection!: number;
+ 
+    private konamiInput!: string[];
+ 
+    // Suivi du match en base (mode solo uniquement)
+    private matchIdPromise!: Promise<number | null> | null;
+    private matchStartError!: string | null;
+ 
     constructor(playerId: number, onResultSaved: () => void)
     {
         super('GameScene');
         this.playerId = playerId;
         this.onResultSaved = onResultSaved;
     }
-
+ 
+    /* ---------------------------------------------------------------------- */
+    /*  Cycle de vie Phaser                                                   */
+    /* ---------------------------------------------------------------------- */
+ 
+    // Appelé à chaque démarrage de la scène, avant preload/create.
+    // `data` vient de scene.start('GameScene', data).
+    init(data: { seed?: number; mode?: Mode })
+    {
+        // Solo : seed aléatoire (donc map différente à chaque partie).
+        // Online : le serveur donnera le même seed aux 2 joueurs.
+        // AJUSTABLE : lance avec { seed: 676767 } pour rejouer une map précise (level design, debug).
+        this.seed = data.seed ?? Math.floor(Math.random() * 2 ** 31);
+        this.mode = data.mode ?? 'solo';
+        console.log('Map seed:', this.seed);
+ 
+        this.resetState();
+    }
+ 
+    private resetState()
+    {
+        this.elapsedTime = 0;
+        this.hasFinished = false;
+ 
+        this.isDashing = false;
+        this.isGliding = false;
+        this.canFastFall = false;
+        this.has_double_jump = true;
+        this.has_air_dash = true;
+ 
+        this.coyoteTimer = 0;
+        this.jumpBufferTimer = 0;
+        this.dashCooldownTimer = 0;
+        this.dashTimer = 0;
+        this.jumpStartY = 0;
+ 
+        this.facingDirection = 1;
+        this.dashDirection = 1;
+ 
+        this.konamiInput = [];
+        this.konamiImage = undefined;
+ 
+        this.matchIdPromise = null;
+        this.matchStartError = null;
+    }
+ 
     preload()
     {
         this.load.image('konami', 'terces.png');
         this.load.audio('konamiSound', 'terces.wav');
         PlayerAnimator.preload(this);
-
+ 
         for (const [key, url] of Object.entries(tileTextures))
         {
             this.load.image(key, url);
         }
     }
-
+ 
     create()
     {
-        this.matchIdPromise = this.createMatch().catch((error: unknown) => {
-            this.matchStartError = error instanceof Error ? error.message : 'Could not start match.';
-            console.error('Could not start the match', error);
-            return null;
-        });
-        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-            if (!this.hasFinished)
-            {
-                void this.cancelMatch();
-            }
-        });
-
-        const map = map_gen();
+        // Solo : on enregistre le match en base. Online : c'est le serveur qui s'en chargera.
+        if (this.mode === 'solo')
+        {
+            this.startSoloMatch();
+        }
+ 
+        // Niveau
+        const map = map_gen(this.seed);
         const worldWidth = map[0].length * TILE;
         const worldHeight = map.length * TILE;
-        // World
+ 
         this.physics.world.setBounds(0, 0, worldWidth, worldHeight);
-
-        // Background
         this.cameras.main.setBackgroundColor('#171923');
-
-        // Level generated from the matrix (platforms, spikes, start, finish)
+ 
         this.platforms = this.physics.add.staticGroup();
+        this.oneWayPlatforms = this.physics.add.staticGroup();   // avant buildLevel
         this.hazards = [];
         this.buildLevel(map);
-
-        // Player
-        this.player = this.add.rectangle(this.startX, this.startY, 32, 48, 0x48a9ff);
+ 
+        // Joueur (le rectangle est la hitbox, PlayerAnimator affiche le sprite par-dessus)
+        this.player = this.add.rectangle(this.startX, this.startY, PLAYER_WIDTH, PLAYER_HEIGHT, 0x48a9ff);
         this.physics.add.existing(this.player);
-
+ 
         const body = this.player.body as Phaser.Physics.Arcade.Body;
         body.setCollideWorldBounds(true);
-
-        // Animations
+ 
         new PlayerAnimator(this, this.player, () => ({
             onFloor: body.onFloor(),
             velocityX: body.velocity.x,
             velocityY: body.velocity.y,
             facing: this.isDashing ? this.dashDirection : this.facingDirection,
             isDashing: this.isDashing,
-            isFastFalling:
-                this.canFastFall &&
-                (this.keys.down.isDown || this.cursors.down.isDown),
-            isGliding: this.isGliding,   // <- nouveau
+            isFastFalling: this.canFastFall && !this.isGliding && this.isDownHeld(),
+            isGliding: this.isGliding,
             hasDoubleJump: this.has_double_jump,
             hasFinished: this.hasFinished
         }));
-
-        
+ 
         // Collisions
         this.physics.add.collider(this.player, this.platforms);
-
-        // Finish Line detection
-        this.physics.add.overlap(
+        this.physics.add.collider(
             this.player,
-            this.finishLine,
-            () => this.finishGame()
-        );
-
-        // Spikes
-        this.physics.add.overlap(
-            this.player,
-            this.hazards,
-            () => this.die()
-        );
-
-        // Camera (follows the player on both axes: the map is taller than the screen)
-        this.cameras.main.setBounds(0, 0, worldWidth, worldHeight);
-        this.cameras.main.centerOn(this.startX, this.startY);
-        this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
-
-        // Timer UI
-        this.timerText = this.add.text(
-            this.cameras.main.width / 2,
-            30,
-            '00:00.00',
-            {
-                fontSize: '24px',
-                fontFamily: PIXEL_FONT,
-                color: '#ffffff',
-                stroke: '#171923',
-                strokeThickness: 5
+            this.oneWayPlatforms,
+            undefined,
+            (playerObj, platformObj) => {
+                const p = (playerObj as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.Body;
+                const s = (platformObj as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.StaticBody;
+                // Collision seulement si on descend ET si on était au-dessus à la frame précédente
+                return p.velocity.y >= 0 && p.prev.y + p.height <= s.top + 4;
             }
         );
 
-        this.timerText.setOrigin(0.5, 0);
-        this.timerText.setScrollFactor(0);
-        this.timerText.setDepth(1000);
-
-        // Redessine le chrono une fois la police chargée
-        document.fonts.load(`24px ${PIXEL_FONT}`).then(() => {
-            this.timerText.style.update(true);
-        });
-
-        // Controls
-
-        // AZERTY : ZQSD
-        this.keys = this.input.keyboard!.addKeys({
+        for (const hazard of this.hazards)
+        {
+            this.physics.add.overlap(this.player, hazard, () => {
+                this.die();
+            });
+        }
+        
+        if (this.finishLine)
+        {
+            this.physics.add.overlap(this.player, this.finishLine, () => {
+                this.finishGame();
+            });
+        }
+ 
+        // Caméra : suit le joueur sur les 2 axes (la map est plus haute que l'écran)
+        // AJUSTABLE : 0.08 = fluidité du suivi (1 = rigide, plus petit = plus de retard)
+        this.cameras.main.setBounds(0, 0, worldWidth, worldHeight);
+        this.cameras.main.centerOn(this.startX, this.startY);
+        this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+ 
+        this.createTimerText();
+        this.setupControls();
+    }
+ 
+    update()
+    {
+        const body = this.player.body as Phaser.Physics.Arcade.Body;
+        const delta = this.game.loop.delta;
+ 
+        this.updateTimer(delta);
+ 
+        // Après l'arrivée, plus aucun contrôle
+        if (this.hasFinished)
+        {
+            return;
+        }
+ 
+        const input = this.readInput();
+ 
+        // L'ordre compte : le sol recharge les capacités avant qu'on les utilise
+        this.updateGroundState(body, delta);
+        this.tickDash(body, delta);
+        this.updateFacing(input);
+        this.tryStartDash(body, input);
+        this.updateHorizontalMovement(body, input);
+        this.updateJump(body, delta, input);
+        this.updateGlide(body, input);
+        this.updateFastFall(body, input);
+    }
+ 
+    /* ---------------------------------------------------------------------- */
+    /*  Contrôles                                                             */
+    /* ---------------------------------------------------------------------- */
+ 
+    private setupControls()
+    {
+        const keyboard = this.input.keyboard!;
+ 
+        this.keys = keyboard.addKeys({
             up: Phaser.Input.Keyboard.KeyCodes.Z,
             left: Phaser.Input.Keyboard.KeyCodes.Q,
             down: Phaser.Input.Keyboard.KeyCodes.S,
             right: Phaser.Input.Keyboard.KeyCodes.D
         }) as typeof this.keys;
-
-        // QWERTY : W et A
-        this.altKeys = this.input.keyboard!.addKeys({
+ 
+        this.altKeys = keyboard.addKeys({
             up: Phaser.Input.Keyboard.KeyCodes.W,
             left: Phaser.Input.Keyboard.KeyCodes.A
         }) as typeof this.altKeys;
-
-        // Flèches directionnelles
-        this.cursors = this.input.keyboard!.createCursorKeys();
-
-        // Dash : SHIFT
-        this.dashKey = this.input.keyboard!.addKey(
-            Phaser.Input.Keyboard.KeyCodes.SHIFT
-        );
-
-                // Konami code
-        this.konamiInput = [];
-        this.konamiImage = undefined;
-
-        this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
+ 
+        this.cursors = keyboard.createCursorKeys();
+        this.dashKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
+ 
+        // Konami code
+        keyboard.on('keydown', (event: KeyboardEvent) => {
             // Ignore la répétition quand une touche reste enfoncée
             if (event.repeat)
             {
                 return;
             }
-
-            // Garde seulement les dernières touches tapées
+ 
+            // On garde seulement les dernières touches tapées
             this.konamiInput.push(event.key.toLowerCase());
-
             if (this.konamiInput.length > KONAMI_CODE.length)
             {
                 this.konamiInput.shift();
             }
-
+ 
             if (KONAMI_CODE.every((key, i) => this.konamiInput[i] === key))
             {
                 this.konamiInput = [];
@@ -331,91 +452,383 @@ export default class GameScene extends Phaser.Scene
             }
         });
     }
-
-    // Builds the level from the matrix returned by map_gen()
-    // Legend: W wall, R roof, G ground, P spike, S start, F finish, E empty
-    // Row 0 of the matrix is the BOTTOM of the level (y goes up)
+ 
+    private isDownHeld(): boolean
+    {
+        return this.keys.down.isDown || this.cursors.down.isDown;
+    }
+ 
+    // Lit toutes les touches UNE fois par frame
+    private readInput(): FrameInput
+    {
+        const { JustDown } = Phaser.Input.Keyboard;
+        const jumpKeys = [this.keys.up, this.altKeys.up, this.cursors.up, this.cursors.space];
+ 
+        // On teste TOUTES les touches (pas de ||) pour que chaque JustDown soit consommé.
+        let jumpPressed = false;
+        for (const key of jumpKeys)
+        {
+            if (JustDown(key))
+            {
+                jumpPressed = true;
+            }
+        }
+ 
+        return {
+            left: this.keys.left.isDown || this.altKeys.left.isDown || this.cursors.left.isDown,
+            right: this.keys.right.isDown || this.cursors.right.isDown,
+            down: this.isDownHeld(),
+            jumpPressed,
+            jumpHeld: jumpKeys.some((key) => key.isDown),
+            dashPressed: JustDown(this.dashKey)
+        };
+    }
+ 
+    /* ---------------------------------------------------------------------- */
+    /*  Mouvement (appelé par update, dans cet ordre)                         */
+    /* ---------------------------------------------------------------------- */
+ 
+    // Chronomètre : tourne jusqu'à l'arrivée (il continue après une mort)
+    private updateTimer(delta: number)
+    {
+        if (!this.hasFinished)
+        {
+            this.elapsedTime += delta;
+        }
+        this.timerText.setText(formatTime(this.elapsedTime));
+    }
+ 
+    // Au sol : on recharge double saut + dash aérien, et le coyote time repart de zéro
+    private updateGroundState(body: Phaser.Physics.Arcade.Body, delta: number)
+    {
+        if (body.onFloor())
+        {
+            this.has_double_jump = true;
+            this.has_air_dash = true;
+            this.coyoteTimer = TUNING.coyoteTime;
+        }
+        else
+        {
+            this.coyoteTimer -= delta;
+        }
+    }
+ 
+    // Fait avancer le cooldown du dash et termine le dash en cours
+    private tickDash(body: Phaser.Physics.Arcade.Body, delta: number)
+    {
+        if (this.dashCooldownTimer > 0)
+        {
+            this.dashCooldownTimer -= delta;
+        }
+ 
+        if (this.isDashing)
+        {
+            this.dashTimer -= delta;
+ 
+            if (this.dashTimer <= 0)
+            {
+                this.isDashing = false;
+                body.allowGravity = true;
+            }
+        }
+    }
+ 
+    // Mémorise la dernière direction demandée (sert au dash et au sprite)
+    private updateFacing(input: FrameInput)
+    {
+        if (input.right && !input.left)
+        {
+            this.facingDirection = 1;
+        }
+        else if (input.left && !input.right)
+        {
+            this.facingDirection = -1;
+        }
+    }
+ 
+    private tryStartDash(body: Phaser.Physics.Arcade.Body, input: FrameInput)
+    {
+        if (!input.dashPressed || this.isDashing)
+        {
+            return;
+        }
+ 
+        if (body.onFloor())
+        {
+            // Dash au sol : limité par le cooldown
+            if (this.dashCooldownTimer <= 0)
+            {
+                this.startDash(body);
+                this.dashCooldownTimer = TUNING.dashCooldown;
+            }
+        }
+        else if (this.has_air_dash)
+        {
+            // Dash aérien : 1 par saut, rechargé en touchant le sol
+            this.startDash(body);
+            this.has_air_dash = false;
+        }
+    }
+ 
+    private startDash(body: Phaser.Physics.Arcade.Body)
+    {
+        this.isDashing = true;
+        this.dashTimer = TUNING.dashDuration;
+        this.dashDirection = this.facingDirection;
+ 
+        // Pas de gravité pendant le dash : trajectoire horizontale
+        body.allowGravity = false;
+        body.setAccelerationY(0);
+        body.setVelocity(this.dashDirection * TUNING.dashSpeed, 0);
+    }
+ 
+    // Déplacement horizontal (désactivé pendant le dash)
+    // AJUSTABLE : pas d'accélération/inertie pour l'instant, la vitesse est instantanée.
+    private updateHorizontalMovement(body: Phaser.Physics.Arcade.Body, input: FrameInput)
+    {
+        if (this.isDashing)
+        {
+            return;
+        }
+ 
+        if (input.right && !input.left)
+        {
+            body.setVelocityX(TUNING.walkSpeed);
+        }
+        else if (input.left && !input.right)
+        {
+            body.setVelocityX(-TUNING.walkSpeed);
+        }
+        else
+        {
+            body.setVelocityX(0);
+        }
+    }
+ 
+    // Saut avec coyote time, jump buffer et double saut
+    private updateJump(body: Phaser.Physics.Arcade.Body, delta: number, input: FrameInput)
+    {
+        // Jump buffer : un appui juste avant d'atterrir est retenu un court instant
+        if (input.jumpPressed)
+        {
+            this.jumpBufferTimer = TUNING.jumpBufferTime;
+        }
+        else
+        {
+            this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - delta);
+        }
+ 
+        if (this.isDashing || this.jumpBufferTimer <= 0)
+        {
+            return;
+        }
+ 
+        if (this.coyoteTimer > 0)
+        {
+            // Saut normal (au sol ou juste après avoir quitté le sol)
+            this.applyJump(body);
+            this.coyoteTimer = 0;
+            this.has_double_jump = true;
+        }
+        else if (!body.onFloor() && this.has_double_jump)
+        {
+            // Double saut
+            this.applyJump(body);
+            this.has_double_jump = false;
+        }
+    }
+ 
+    private applyJump(body: Phaser.Physics.Arcade.Body)
+    {
+        this.jumpStartY = body.y;   // sert à calculer quand le fast fall se débloque
+        this.canFastFall = false;
+        this.jumpBufferTimer = 0;
+        body.setVelocityY(-TUNING.jumpSpeed);
+    }
+ 
+    // Glide : touche de saut maintenue en l'air = chute ralentie
+    private updateGlide(body: Phaser.Physics.Arcade.Body, input: FrameInput)
+    {
+        this.isGliding = !this.isDashing && !body.onFloor() && input.jumpHeld;
+ 
+        if (this.isGliding && body.velocity.y > 0)
+        {
+            body.setVelocityY(Math.min(body.velocity.y, TUNING.glideSpeed));
+        }
+    }
+ 
+    // Fast fall : débloqué vers la fin de la montée du saut (ou dès qu'on tombe), le glide est prioritaire
+    private updateFastFall(body: Phaser.Physics.Arcade.Body, input: FrameInput)
+    {
+        if (this.isDashing)
+        {
+            return;
+        }
+ 
+        if (!this.canFastFall)
+        {
+            const jumpHeight = this.jumpStartY - body.y;
+            const maxJumpHeight = (TUNING.jumpSpeed * TUNING.jumpSpeed) / (2 * TUNING.gravityY);
+ 
+            if (jumpHeight >= maxJumpHeight * TUNING.fastFallStartRatio || body.velocity.y >= 0)
+            {
+                this.canFastFall = true;
+            }
+        }
+ 
+        const fastFalling = this.canFastFall && input.down && !this.isGliding;
+        body.setAccelerationY(fastFalling ? TUNING.fastFallAcceleration : 0);
+    }
+ 
+    /* ---------------------------------------------------------------------- */
+    /*  Niveau                                                                */
+    /* ---------------------------------------------------------------------- */
+ 
+    // Construit le niveau à partir de la matrice renvoyée par map_gen()
+    // Légende : W mur, R plafond, G sol, P pique, S départ, F arrivée, E vide
     private buildLevel(map: GameMap)
+    {
+        this.buildStartAndFinish(map);
+        this.buildTileVisuals(map);
+        this.buildSolidBodies(map);
+        this.buildOneWayPlatforms(map);   // nouveau
+        this.buildSpikes(map);
+    }
+ 
+    private buildStartAndFinish(map: GameMap)
     {
         const rows = map.length;
         const cols = map[0].length;
-
-        const cellLeft = (col: number) => col * TILE;
-        const cellTop = (row: number) => (rows - 1 - row) * TILE;
-
-        // Start + Finish
+ 
         for (let r = 0; r < rows; r++)
         {
             for (let c = 0; c < cols; c++)
             {
                 const cell = map[r][c];
-
+ 
                 if (cell === 'S')
                 {
                     this.startX = cellLeft(c) + TILE / 2;
-                    this.startY = cellTop(r) + TILE / 2 - 1;
+                    // AJUSTABLE : -1 évite que le joueur démarre dans le sol
+                    this.startY = cellTop(r, rows) + TILE / 2 - 1;
                 }
                 else if (cell === 'F')
                 {
-                    // Zone covers the F cell and the one above it
+                    // La zone couvre la cellule F et celle du dessus
                     const x = cellLeft(c) + TILE / 2;
-                    const y = cellTop(r + 1) + TILE;
-
+                    const y = cellTop(r + 1, rows) + TILE;
+ 
+                    // Marqueur visuel (AJUSTABLE : à remplacer par un sprite de drapeau)
                     this.add.rectangle(x, y, TILE, TILE * 2, 0x55ff88, 0.3);
-
+ 
                     this.finishLine = this.add.zone(x, y, TILE, TILE * 2);
                     this.physics.add.existing(this.finishLine, true);
                 }
             }
         }
-        
-        // Solid blocks: visuel, un sprite par cellule selon ses voisins
+    }
+ 
+    // Visuel : une image par cellule, choisie selon ses voisins (voir tileVariants.ts)
+    private buildTileVisuals(map: GameMap)
+    {
+        const rows = map.length;
+        const cols = map[0].length;
+ 
         for (let r = 0; r < rows; r++)
         {
             for (let c = 0; c < cols; c++)
             {
                 const cell = map[r][c];
-
+ 
                 if (!(cell in SOLID_COLORS))
                 {
                     continue;
                 }
-
+ 
                 const x = cellLeft(c) + TILE / 2;
-                const y = cellTop(r) + TILE / 2;
+                const y = cellTop(r, rows) + TILE / 2;
                 const key = pickTexture((k) => this.textures.exists(k), cell, getVariant(map, r, c));
-
+ 
                 if (key)
                 {
                     this.add.image(x, y, key).setDisplaySize(TILE, TILE);
                 }
                 else
                 {
+                    // Aucune texture trouvée : carré de couleur
                     this.add.rectangle(x, y, TILE, TILE, SOLID_COLORS[cell]);
                 }
             }
         }
-
-        // Solid blocks: physique (rectangles fusionnés, invisibles)
+    }
+ 
+    // Physique : rectangles fusionnés et invisibles (pas de contour de debug à enlever ici)
+    private buildSolidBodies(map: GameMap)
+    {
+        const rows = map.length;
+ 
         for (const type of Object.keys(SOLID_COLORS))
         {
             for (const rect of mergeCells(map, (cell) => cell === type))
             {
                 const w = rect.width * TILE;
                 const h = rect.height * TILE;
-                const x = rect.col * TILE;
+                const x = cellLeft(rect.col);
                 const y = (rows - rect.row - rect.height) * TILE;
-
+ 
                 const block = this.add.rectangle(x + w / 2, y + h / 2, w, h).setVisible(false);
                 this.physics.add.existing(block, true);
                 this.platforms.add(block);
             }
         }
+    }
 
-        // Spikes: drawing (2 teeth per cell)
+    // Plateformes traversables : on fusionne uniquement à l'horizontale (une bande fine en haut de la cellule)
+    private buildOneWayPlatforms(map: GameMap)
+    {
+        const rows = map.length;
+        const cols = map[0].length;
+
+        for (let r = 0; r < rows; r++)
+        {
+            let c = 0;
+            while (c < cols)
+            {
+                if (map[r][c] !== ONE_WAY)
+                {
+                    c++;
+                    continue;
+                }
+
+                let width = 0;
+                while (c + width < cols && map[r][c + width] === ONE_WAY)
+                {
+                    width++;
+                }
+
+                const w = width * TILE;
+                const x = cellLeft(c) + w / 2;
+                const y = cellTop(r, rows) + ONE_WAY_THICKNESS / 2;
+
+                // Visuel + physique sur le même rectangle
+                const block = this.add.rectangle(x, y, w, ONE_WAY_THICKNESS, ONE_WAY_COLOR);
+                this.physics.add.existing(block, true);
+                this.oneWayPlatforms.add(block);
+
+                c += width;
+            }
+        }
+    }
+ 
+    private buildSpikes(map: GameMap)
+    {
+        const rows = map.length;
+        const cols = map[0].length;
+ 
+        // Dessin : 2 dents par cellule (AJUSTABLE : à remplacer par un sprite)
         const spikes = this.add.graphics();
         spikes.fillStyle(0xff5555, 1);
-
+ 
         for (let r = 0; r < rows; r++)
         {
             for (let c = 0; c < cols; c++)
@@ -424,11 +837,11 @@ export default class GameScene extends Phaser.Scene
                 {
                     continue;
                 }
-
+ 
                 const left = cellLeft(c);
-                const top = cellTop(r);
+                const top = cellTop(r, rows);
                 const half = TILE / 2;
-
+ 
                 for (let k = 0; k < 2; k++)
                 {
                     spikes.fillTriangle(
@@ -439,271 +852,121 @@ export default class GameScene extends Phaser.Scene
                 }
             }
         }
-
-        // Spikes: hitboxes (a bit smaller than the drawing so it stays fair)
+ 
+        // Hitboxes : un peu plus petites que le dessin
         for (const rect of mergeCells(map, (cell) => cell === 'P'))
         {
-            const inset = 6;
-            const tipMargin = TILE * 0.35;
-
-            const w = rect.width * TILE - inset * 2;
-            const h = rect.height * TILE - tipMargin;
-            const x = rect.col * TILE + inset;
-            const y = (rows - rect.row - rect.height) * TILE + tipMargin;
-
+            const w = rect.width * TILE - SPIKE_INSET * 2;
+            const h = rect.height * TILE - SPIKE_TIP_MARGIN;
+            const x = cellLeft(rect.col) + SPIKE_INSET;
+            const y = (rows - rect.row - rect.height) * TILE + SPIKE_TIP_MARGIN;
+ 
             const zone = this.add.zone(x + w / 2, y + h / 2, w, h);
             this.physics.add.existing(zone, true);
             this.hazards.push(zone);
         }
     }
-
-    // Touching a spike: back to the start (the timer keeps running)
+ 
+    /* ---------------------------------------------------------------------- */
+    /*  Mort, arrivée, interface                                              */
+    /* ---------------------------------------------------------------------- */
+ 
+    // Toucher un pique : retour au départ (le chrono continue)
     private die()
     {
         if (this.hasFinished)
         {
             return;
         }
-
+ 
         const body = this.player.body as Phaser.Physics.Arcade.Body;
-
-        body.reset(this.startX, this.startY);
+ 
+        body.reset(this.startX, this.startY);   // remet aussi la vitesse à 0
+        body.setAcceleration(0, 0);
         body.allowGravity = true;
-
+ 
         this.isDashing = false;
-        this.dashTimer = 0;
-        this.coyoteTimer = 0;
-        this.jumpBufferTimer = 0;
+        this.isGliding = false;
         this.canFastFall = false;
         this.has_double_jump = true;
         this.has_air_dash = true;
+ 
+        this.dashTimer = 0;
+        this.coyoteTimer = 0;
+        this.jumpBufferTimer = 0;
         this.facingDirection = 1;
-
+ 
         this.cameras.main.centerOn(this.startX, this.startY);
         this.cameras.main.flash(150, 255, 85, 85);
     }
-
-    update()
+ 
+    // Appelé à chaque frame où le joueur chevauche l'arrivée : le garde `hasFinished` est indispensable
+    private finishGame()
     {
-        const body = this.player.body as Phaser.Physics.Arcade.Body;
-        const delta = this.game.loop.delta;
-
-        // Chronomètre
-        if (!this.hasFinished)
-        {
-            this.elapsedTime += delta;
-        }
-
-        const totalCentiseconds = Math.floor(this.elapsedTime / 10);
-
-        const minutes = Math.floor(totalCentiseconds / 6000);
-        const seconds = Math.floor((totalCentiseconds % 6000) / 100);
-        const centiseconds = totalCentiseconds % 100;
-
-        this.timerText.setText(
-            `${String(minutes).padStart(2, '0')}:` +
-            `${String(seconds).padStart(2, '0')}.` +
-            `${String(centiseconds).padStart(2, '0')}`
-        );
-
-        // Ne plus gérer les mouvements après la fin
         if (this.hasFinished)
         {
             return;
         }
-
-        // Ground detection + recharge des capacités aériennes
-        if (body.onFloor())
-        {
-            this.has_double_jump = true;
-            this.has_air_dash = true;
-            this.coyoteTimer = this.coyoteTime;
-        }
-        else
-        {
-            this.coyoteTimer -= delta;
-        }
-
-        // Recharge du dash au sol
-        if (this.dashCooldownTimer > 0)
-        {
-            this.dashCooldownTimer -= delta;
-        }
-
-        // Fin du dash
-        if (this.isDashing)
-        {
-            this.dashTimer -= delta;
-
-            if (this.dashTimer <= 0)
-            {
-                this.isDashing = false;
-                body.allowGravity = true;
-            }
-        }
-
-        // Horizontal movement : ZQSD OU flèches
-        const right = this.keys.right.isDown || this.cursors.right.isDown;
-        const left = this.keys.left.isDown || this.altKeys.left.isDown || this.cursors.left.isDown;
-
-        // Mémorisation de la direction
-        if (right && !left)
-        {
-            this.facingDirection = 1;
-        }
-        else if (left && !right)
-        {
-            this.facingDirection = -1;
-        }
-
-        // Dash : SHIFT
-        if (Phaser.Input.Keyboard.JustDown(this.dashKey) && !this.isDashing)
-        {
-            if (body.onFloor() && this.dashCooldownTimer <= 0)
-            {
-                // Dash au sol
-                this.startDash(body);
-                this.dashCooldownTimer = this.dashCooldown;
-            }
-            else if (!body.onFloor() && this.has_air_dash)
-            {
-                // Air dash
-                this.startDash(body);
-                this.has_air_dash = false;
-            }
-        }
-
-        // Horizontal movement (désactivé pendant le dash)
-        if (!this.isDashing)
-        {
-            if (right && !left)
-            {
-                body.setVelocityX(400);
-            }
-            else if (left && !right)
-            {
-                body.setVelocityX(-400);
-            }
-            else
-            {
-                body.setVelocityX(0);
-            }
-        }
-
-        // Jump buffer : Z OU flèche du haut OU ESPACE
-        if (
-        Phaser.Input.Keyboard.JustDown(this.keys.up) ||
-        Phaser.Input.Keyboard.JustDown(this.altKeys.up) ||
-        Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
-        Phaser.Input.Keyboard.JustDown(this.cursors.space)
-        )
-        {
-            this.jumpBufferTimer = this.jumpBufferTime;
-        }
-        else
-        {
-            this.jumpBufferTimer = Math.max(
-                0,
-                this.jumpBufferTimer - delta
-            );
-        }
-
-        // Jump + Coyote time
-        if (!this.isDashing && this.coyoteTimer > 0 && this.jumpBufferTimer > 0)
-        {
-            this.jumpStartY = body.y;
-            this.canFastFall = false;
-
-            body.setVelocityY(-this.jumpSpeed)
-
-            this.coyoteTimer = 0;
-            this.jumpBufferTimer = 0;
-            this.has_double_jump = true;
-        }
-        // Double jump
-        else if (
-            !this.isDashing &&
-            this.jumpBufferTimer > 0 &&
-            !body.onFloor() &&
-            this.has_double_jump
-        )
-        {
-            this.jumpStartY = body.y;
-            this.canFastFall = false;
-
-            body.setVelocityY(-this.jumpSpeed)
-
-            this.has_double_jump = false;
-            this.jumpBufferTimer = 0;
-        }
-
-        // Glide : Z OU flèche du haut OU ESPACE (maintenu)
-        const glideHeld =
-            this.keys.up.isDown ||
-            this.altKeys.up.isDown ||
-            this.cursors.up.isDown ||
-            this.cursors.space.isDown;
-
-        this.isGliding =
-            !this.isDashing &&
-            !body.onFloor() &&
-            glideHeld;
-
-        if (this.isGliding && body.velocity.y > 0)
-        {
-            body.setVelocityY(
-                Math.min(body.velocity.y, this.glideSpeed)
-            );
-        }
-
-        // Fast fall
-        if (!this.isDashing && !this.canFastFall)
-        {
-            const jumpHeight = this.jumpStartY - body.y;
-            const maxJumpHeight = (this.jumpSpeed * this.jumpSpeed) / (2 * 1500);
-
-            if (jumpHeight >= maxJumpHeight * this.fastFallStartRatio)
-            {
-                this.canFastFall = true;
-            }
-        }
-
-        // Application du Fast Fall
-        if (!this.isDashing)
-        {
-            const downHeld = this.keys.down.isDown || this.cursors.down.isDown;
-
-            if (this.canFastFall && downHeld && !this.isGliding)
-            {
-                body.setAccelerationY(this.fastFallAcceleration);
-            }
-            else
-            {
-                body.setAccelerationY(0);
-            }
-        }
-    }
-
-    // Démarre un dash horizontal
-    private startDash(body: Phaser.Physics.Arcade.Body)
-    {
-        this.isDashing = true;
-        this.dashTimer = this.dashDuration;
-
-        // Conserve la dernière direction connue
-        this.dashDirection = this.facingDirection;
-
-        // Désactive temporairement la gravité
+ 
+        this.hasFinished = true;
+ 
+        const body = this.player.body as Phaser.Physics.Arcade.Body;
+        body.setVelocity(0, 0);
+        body.setAcceleration(0, 0);
         body.allowGravity = false;
-        body.setAccelerationY(0);
-
-        // Impulsion horizontale
-        body.setVelocity(
-            this.dashDirection * this.dashSpeed,
-            0
-        );
+        this.isDashing = false;
+ 
+        this.addHudText(100, 'FINISH !', {
+            fontSize: '40px',
+            fontFamily: PIXEL_FONT,
+            color: '#55ff88',
+            stroke: '#171923',
+            strokeThickness: 6
+        });
+ 
+        if (this.mode === 'solo')
+        {
+            void this.recordMatchResult();
+        }
+        // TODO online : envoyer { type: 'finish' } au serveur, puis attendre son message 'end'
+        //               pour afficher GAGNÉ / PERDU (le serveur décide du gagnant et enregistre le match)
     }
-
+ 
+    // Texte fixé à l'écran (ne bouge pas avec la caméra), centré horizontalement
+    private addHudText(
+        y: number,
+        text: string,
+        style: Phaser.Types.GameObjects.Text.TextStyle,
+        originY = 0.5,
+        depth = 1001
+    ): Phaser.GameObjects.Text
+    {
+        return this.add.text(this.cameras.main.width / 2, y, text, style)
+            .setOrigin(0.5, originY)
+            .setScrollFactor(0)
+            .setDepth(depth);
+    }
+ 
+    private createTimerText()
+    {
+        this.timerText = this.addHudText(30, formatTime(0), {
+            fontSize: '24px',
+            fontFamily: PIXEL_FONT,
+            color: '#ffffff',
+            stroke: '#171923',
+            strokeThickness: 5
+        }, 0, 1000);
+ 
+        // Redessine le chrono une fois la police chargée
+        document.fonts.load(`24px ${PIXEL_FONT}`).then(() => {
+            // La scène a pu être fermée entre-temps
+            if (this.timerText.active)
+            {
+                this.timerText.style.update(true);
+            }
+        });
+    }
+ 
     private triggerKonami()
     {
         // Évite d'empiler les images
@@ -711,9 +974,9 @@ export default class GameScene extends Phaser.Scene
         {
             return;
         }
-
+ 
         this.sound.play('konamiSound');
-
+ 
         this.konamiImage = this.add.image(
             this.cameras.main.width / 2,
             this.cameras.main.height / 2,
@@ -721,71 +984,86 @@ export default class GameScene extends Phaser.Scene
         )
         .setScrollFactor(0)
         .setDepth(2000);
-
-        // Disparaît après 3 secondes
+ 
+        // Disparaît après ~3,8 s (AJUSTABLE : durée du son)
         this.time.delayedCall(3800, () => {
             this.konamiImage?.destroy();
             this.konamiImage = undefined;
         });
     }
-
-    // Fin de la partie
-    private finishGame()
+ 
+    /* ---------------------------------------------------------------------- */
+    /*  Enregistrement du match en base (mode solo)                           */
+    /* ---------------------------------------------------------------------- */
+ 
+    // Crée le match au lancement. Si le joueur quitte avant la fin, le match est annulé.
+    private startSoloMatch()
     {
-        if (this.hasFinished)
-        {
-            return;
-        }
-
-        this.hasFinished = true;
-
-        const body = this.player.body as Phaser.Physics.Arcade.Body;
-
-        // Arrête le joueur
-        body.setVelocity(0, 0);
-        body.setAcceleration(0, 0);
-        body.allowGravity = false;
-
-        this.isDashing = false;
-
-        // Message de fin
-        this.add.text(
-            this.cameras.main.width / 2,
-            100,
-            'FINISH !',
+        const matchPromise = this.createMatch().catch((error: unknown) => {
+            this.matchStartError = error instanceof Error ? error.message : 'Could not start match.';
+            console.error('Could not start the match', error);
+            return null;
+        });
+        this.matchIdPromise = matchPromise;
+ 
+        // On capture la promesse localement : la scène peut être réinitialisée juste après le SHUTDOWN
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            if (!this.hasFinished)
             {
-                fontSize: '40px',
-                fontFamily: PIXEL_FONT,
-                color: '#55ff88',
-                stroke: '#171923',
-                strokeThickness: 6
+                void this.cancelMatch(matchPromise);
             }
-        )
-        .setOrigin(0.5)
-        .setScrollFactor(0)
-        .setDepth(1001);
-
-        void this.recordMatchResult();
+        });
     }
-
+ 
+    private async createMatch(): Promise<number>
+    {
+        const response = await apiFetch('/api/match_history', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            // AJUSTABLE : le mode online utilisera un autre gamemode (voir le back-end)
+            body: JSON.stringify({ gamemode: 'CLASSIC' })
+        });
+        if (!response.ok)
+        {
+            throw new Error(`Could not start match (HTTP ${response.status}).`);
+        }
+ 
+        const result: unknown = await response.json();
+        if (!isMatchStartResponse(result))
+        {
+            throw new Error('The server returned an unexpected match.');
+        }
+        return result.id;
+    }
+ 
+    // Clôture un match côté serveur (FINISHED ou CANCELED), lève une erreur si le serveur refuse
+    private async closeMatch(matchId: number, status: 'FINISHED' | 'CANCELED', players?: object[])
+    {
+        const response = await apiFetch(`/api/match_history/${matchId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                finished_at: new Date().toISOString(),
+                status,
+                ...(players ? { players } : {})
+            })
+        });
+        if (!response.ok)
+        {
+            throw new Error(`Request failed (HTTP ${response.status}).`);
+        }
+    }
+ 
     private async recordMatchResult()
     {
-        const statusText = this.add.text(
-            this.cameras.main.width / 2,
-            155,
-            'Saving result...',
-            {
-                fontSize: '20px',
-                color: '#ffffff',
-                fontStyle: 'bold',
-                stroke: '#171923',
-                strokeThickness: 4
-            }
-        )
-        .setOrigin(0.5)
-        .setScrollFactor(0)
-        .setDepth(1001);
-
+        const statusText = this.addHudText(155, 'Saving result...', {
+            fontSize: '20px',
+            color: '#ffffff',
+            fontStyle: 'bold',
+            stroke: '#171923',
+            strokeThickness: 4
+        });
+ 
         try
         {
             if (!this.matchIdPromise)
@@ -797,20 +1075,9 @@ export default class GameScene extends Phaser.Scene
             {
                 throw new Error(this.matchStartError ?? 'Could not start match.');
             }
-
-            const response = await fetch(`/api/match_history/${matchId}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    finished_at: new Date().toISOString(),
-                    status: 'FINISHED',
-                    players: [{ id: this.playerId, is_winner: true }]
-                })
-            });
-            if (!response.ok)
-            {
-                throw new Error(`Request failed (HTTP ${response.status}).`);
-            }
+ 
+            await this.closeMatch(matchId, 'FINISHED', [{ id: this.playerId, is_winner: true }]);
+ 
             statusText.setText('Result saved');
             this.onResultSaved();
         }
@@ -821,55 +1088,19 @@ export default class GameScene extends Phaser.Scene
             statusText.setText(`Could not save result: ${detail}`);
             statusText.setColor('#ff8888');
         }
-
     }
-
-    private async createMatch(): Promise<number>
+ 
+    private async cancelMatch(matchPromise: Promise<number | null>)
     {
-        const response = await fetch('/api/match_history', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ gamemode: 'CLASSIC' })
-        });
-        if (!response.ok)
-        {
-            throw new Error(`Could not start match (HTTP ${response.status}).`);
-        }
-
-        const result: unknown = await response.json();
-        if (!isMatchStartResponse(result))
-        {
-            throw new Error('The server returned an unexpected match.');
-        }
-        return result.id;
-    }
-
-    private async cancelMatch()
-    {
-        if (!this.matchIdPromise)
-        {
-            return;
-        }
-        const matchId = await this.matchIdPromise;
+        const matchId = await matchPromise;
         if (matchId === null)
         {
             return;
         }
-
+ 
         try
         {
-            const response = await fetch(`/api/match_history/${matchId}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    finished_at: new Date().toISOString(),
-                    status: 'CANCELED'
-                })
-            });
-            if (!response.ok)
-            {
-                throw new Error(`Could not cancel match (HTTP ${response.status}).`);
-            }
+            await this.closeMatch(matchId, 'CANCELED');
         }
         catch (error)
         {
@@ -877,3 +1108,4 @@ export default class GameScene extends Phaser.Scene
         }
     }
 }
+ 

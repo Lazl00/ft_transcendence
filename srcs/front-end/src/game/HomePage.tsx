@@ -9,14 +9,17 @@ import ShopPage from './ShopPage';
 import type { PlayerSession } from './PlayerSession';
 import ProfilePage from './ProfilePage';
 import Achievements from './Achievement';
+import InventoryPage from './InventoryPage';
+import LeaderboardPage from './LeaderboardPage';
 
 // The HomePage component manages the navigation between different screens of the game.
 interface HomePageProps {
     player: PlayerSession;
     onLogout: () => void;
+    onPlayerUpdate: (player: PlayerSession) => void;
 }
 
-function HomePage({ player, onLogout }: HomePageProps) {
+function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
     const [currentView, setCurrentView] = useState<Screen>('menu');
     const [balanceRefreshKey, setCounter] = useState(0); // Dummy state to force re-render when needed
 
@@ -29,6 +32,22 @@ function HomePage({ player, onLogout }: HomePageProps) {
             case 'menu':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                </>;
+            case 'game-mode':
+                return <>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                    <section className="game-mode-selection" aria-labelledby="game-mode-title">
+                        <h2 id="game-mode-title">Choose a game mode</h2>
+                        <div className="game-mode-options">
+                            <button className="menu-button" onClick={() => setCurrentView('new-game')}>
+                                Solo
+                            </button>
+                            <button className="menu-button" type="button" disabled>
+                                Online (coming soon)
+                            </button>
+                        </div>
+                    </section>
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'new-game':
                 return <>
@@ -49,6 +68,12 @@ function HomePage({ player, onLogout }: HomePageProps) {
                     <Achievements player={player} />
                     <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
+            case 'leaderboard':
+                return <>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                    <LeaderboardPage />
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                </>;    
             case 'stats':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
@@ -59,13 +84,19 @@ function HomePage({ player, onLogout }: HomePageProps) {
             case 'shop':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
-                    <ShopPage />
+                    <ShopPage player={player} onPurchase={onResultSaved} />
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                </>;
+            case 'inventory':
+                return <>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                    <InventoryPage player={player} />
                     <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'profile':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
-                    <ProfilePage player={player} />
+                    <ProfilePage player={player} onPlayerUpdate={onPlayerUpdate} />
                     <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             default:

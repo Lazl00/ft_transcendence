@@ -6,6 +6,27 @@
     font-family: 'Press Start 2P', monospace;
 }
 
+.game-mode-selection {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2rem;
+    padding: 2rem 1rem;
+}
+
+.game-mode-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
+}
+
+.game-mode-options .menu-button:disabled {
+    background-color: #55596b;
+    color: #c2c4cd;
+    cursor: not-allowed;
+}
+
 h2 {
     font-size: 1.5rem;
     margin: 0;
@@ -20,6 +41,36 @@ h2 {
     min-width: min(24rem, 90vw);
     padding: 1.5rem;
     background-color: #29344e;
+}
+
+.profile-username-form {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
+.profile-username-form input,
+.profile-username-form button {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.75rem;
+    font: inherit;
+}
+
+.profile-username-form input {
+    min-width: 0;
+}
+
+.profile-username-form button {
+    color: white;
+    background-color: #4f46e5;
+    border: none;
+    cursor: pointer;
+}
+
+.profile-username-form button:disabled {
+    cursor: wait;
+    opacity: 0.7;
 }
 
 .profile-card dl {

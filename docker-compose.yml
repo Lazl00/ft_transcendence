@@ -11,9 +11,11 @@ services:
       - "8080:443"
     networks:
       - internal-network
+    volumes:
+      - logs_data:/var/log/nginx
 
   database:
-    image: postgres:16-alpine
+    image: docker.io/library/postgres:16-alpine
     restart: unless-stopped
     container_name: database-sql
     environment:
@@ -36,28 +38,31 @@ services:
       DB_NAME: ${DB_NAME}
     depends_on:
       - database
-    ports:
-      - "3000:3000"
     networks:
       - internal-network
     volumes:
       - avatars_data:/app/avatars/uploads
 
   loki:
-    image: grafana/loki:3.2.0
+    image: docker.io/grafana/loki:3.2.0
     container_name: loki
+    profiles:
+      - "monitoring"
+    user: 0
     ports:
       - "3100:3100"
     volumes:
-      - ./srcs/monitoring/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - ./srcs/monitoring/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
       - loki-data:/loki
     command: -config.file=/etc/loki/loki-config.yaml
     networks:
       - internal-network
 
   grafana:
-    image: grafana/grafana:13.3.1
+    image: docker.io/grafana/grafana:13.3.1
     container_name: grafana
+    profiles:
+      - "monitoring"
     ports:
       - "3001:3000"
     environment:
@@ -70,31 +75,59 @@ services:
     depends_on:
       - loki
 
-  alloy:
-    image: grafana/alloy:v1.22.0
-    container_name: alloy
+  promtail:
+    image: docker.io/grafana/promtail:3.2.0
+    container_name: promtail
     restart: unless-stopped
+    profiles:
+      - "monitoring"
     volumes:
-      - ./srcs/monitoring/alloy-config.alloy:/etc/alloy/config.alloy:ro
-      - alloy-data:/var/lib/alloy/data
-      - ${XDG_RUNTIME_DIR}/podman/podman.sock:/var/run/docker.sock
-    command:
-      - run
-      - --server.http.listen-addr=127.0.0.1:12345
-      - --storage.path=/var/lib/alloy/data
-      - --cluster.enabled=false
-      - /etc/alloy/config.alloy
+      - ./srcs/monitoring/promtail/promtail-config.yaml:/etc/promtail/config.yaml:ro
+      - promtail-data:/tmp
+      - logs_data:/var/log/app:ro
+    command: -config.file=/etc/promtail/config.yaml
     networks:
       - internal-network
     depends_on:
       - loki
 
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    profiles:
+      - "monitoring"
+    restart: unless-stopped
+    volumes:
+      - ./srcs/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - internal-network
+       
+
 volumes:
   postgresql_data:
+    driver:
+      local
   loki-data:
+    driver:
+      local
   grafana-data:
-  alloy-data:
+    driver:
+      local
+  promtail-data:
+    driver:
+      local
   avatars_data:
+    driver:
+      local
+  logs_data:
+    driver:
+      local
+  prometheus-data:
+    driver:
+      local
 
 networks:
   internal-network:

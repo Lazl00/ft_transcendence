@@ -1,5 +1,6 @@
 import Fastify, { FastifyInstance } from "fastify";
 import rateLimit from '@fastify/rate-limit';
+import websocket from '@fastify/websocket';
 import { mkdir } from "node:fs/promises";
 import { registerDb } from "./plugins/db";
 import { registerUploads, UPLOAD_DIR } from "./plugins/uploads";
@@ -29,6 +30,7 @@ app.register(rateLimit, {
 registerDb(app);
 registerUploads(app);
 registerAuth(app);
+app.register(websocket);
 
 // Routes, all served under /api
 app.register(authRoutes, { prefix: '/api' });
@@ -36,6 +38,16 @@ app.register(playersRoutes, { prefix: '/api' });
 app.register(shopRoutes, { prefix: '/api' });
 app.register(achievementsRoutes, { prefix: '/api' });
 app.register(matchesRoutes, { prefix: '/api' });
+
+app.register(async function (fastify) {
+    fastify.get('/ws', { websocket: true }, (socket) => {
+        socket.send(JSON.stringify({ type: 'hello', message: 'WS connecté !' }));
+
+        socket.on('message', (raw) => {
+            socket.send(`echo: ${raw.toString()}`);
+        });
+    });
+});
 
 // Start the server once all routes are declared
 const start = async () => {

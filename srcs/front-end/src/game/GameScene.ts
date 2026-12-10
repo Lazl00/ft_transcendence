@@ -42,6 +42,8 @@ const TUNING = {
     dashDuration: 150,      // ms
     dashSpeed: 650,
  
+    dropThroughTime: 150,
+
     fastFallStartRatio: 0.66,   // part de la hauteur de saut à partir de laquelle le fast fall se débloque
     fastFallAcceleration: 3500,
  
@@ -218,6 +220,10 @@ export default class GameScene extends Phaser.Scene
     private elapsedTime!: number;
     private hasFinished!: boolean;
  
+    private dropThroughTimer!: number;
+    private inOneWay!: boolean;      // chevauche une plateforme T cette frame
+    private wasInOneWay!: boolean;   // chevauchait une plateforme T la frame d'avant
+
     private isDashing!: boolean;
     private isGliding!: boolean;
     private canFastFall!: boolean;
@@ -281,6 +287,10 @@ export default class GameScene extends Phaser.Scene
         this.dashTimer = 0;
         this.jumpStartY = 0;
  
+        this.dropThroughTimer = 0;
+        this.inOneWay = false;
+        this.wasInOneWay = false;
+
         this.facingDirection = 1;
         this.dashDirection = 1;
  
@@ -350,12 +360,22 @@ export default class GameScene extends Phaser.Scene
             this.oneWayPlatforms,
             undefined,
             (playerObj, platformObj) => {
+                // On est en train de descendre volontairement : pas de collision
+                if (this.dropThroughTimer > 0)
+                {
+                    return false;
+                }
                 const p = (playerObj as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.Body;
                 const s = (platformObj as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.StaticBody;
-                // Collision seulement si on descend ET si on était au-dessus à la frame précédente
                 return p.velocity.y >= 0 && p.prev.y + p.height <= s.top + 4;
             }
         );
+
+        // Traverser une plateforme T (par le bas, en dash, en descendant) : on note juste qu'on est dedans.
+        // Être posé dessus ne compte pas (Arcade ne considère pas le simple contact comme un overlap).
+        this.physics.add.overlap(this.player, this.oneWayPlatforms, () => {
+            this.inOneWay = true;
+        });
 
         for (const hazard of this.hazards)
         {
@@ -385,19 +405,19 @@ export default class GameScene extends Phaser.Scene
     {
         const body = this.player.body as Phaser.Physics.Arcade.Body;
         const delta = this.game.loop.delta;
- 
+
         this.updateTimer(delta);
- 
-        // Après l'arrivée, plus aucun contrôle
+
         if (this.hasFinished)
         {
             return;
         }
- 
+
         const input = this.readInput();
- 
-        // L'ordre compte : le sol recharge les capacités avant qu'on les utilise
+
         this.updateGroundState(body, delta);
+        this.updateOneWayRefill();
+        this.tryDropThrough(body, delta, input);
         this.tickDash(body, delta);
         this.updateFacing(input);
         this.tryStartDash(body, input);
@@ -546,6 +566,46 @@ export default class GameScene extends Phaser.Scene
         }
     }
  
+    // Entrer dans une plateforme traversable rend le double saut.
+    // La physique tourne AVANT update(), donc inOneWay reflète bien cette frame.
+    private updateOneWayRefill()
+    {
+        if (this.inOneWay && !this.wasInOneWay)
+        {
+            this.has_double_jump = true;
+        }
+        this.wasInOneWay = this.inOneWay;
+        this.inOneWay = false;   // l'overlap le remettra à true s'il y a encore contact
+    }
+
+    // Bas + posé sur une plateforme traversable = on passe à travers
+    private tryDropThrough(body: Phaser.Physics.Arcade.Body, delta: number, input: FrameInput)
+    {
+        if (this.dropThroughTimer > 0)
+        {
+            this.dropThroughTimer -= delta;
+            return;
+        }
+
+        if (!input.down || this.isDashing || !body.onFloor() || !this.isStandingOnOneWay(body))
+        {
+            return;
+        }
+
+        this.dropThroughTimer = TUNING.dropThroughTime;
+        this.coyoteTimer = 0;   // descendre ne doit pas offrir un saut "au sol" gratuit
+    }
+
+    private isStandingOnOneWay(body: Phaser.Physics.Arcade.Body): boolean
+    {
+        return this.oneWayPlatforms.getChildren().some((obj) => {
+            const s = (obj as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.StaticBody;
+            return Math.abs(body.bottom - s.top) <= 2
+                && body.right > s.left
+                && body.left < s.right;
+        });
+    }
+
     private tryStartDash(body: Phaser.Physics.Arcade.Body, input: FrameInput)
     {
         if (!input.dashPressed || this.isDashing)
@@ -890,6 +950,8 @@ export default class GameScene extends Phaser.Scene
         this.canFastFall = false;
         this.has_double_jump = true;
         this.has_air_dash = true;
+
+        this.dropThroughTimer = 0;
  
         this.dashTimer = 0;
         this.coyoteTimer = 0;

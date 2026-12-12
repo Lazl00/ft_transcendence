@@ -34,7 +34,8 @@ const SPIKE_TIP_MARGIN = TILE * 0.35;   // px retirés en haut (la pointe)
 // Réglages de gameplay. Tout ce qui "se ressent" se règle ici.
 const TUNING = {
     walkSpeed: 330,
- 
+    runSpeed: 480,
+
     jumpSpeed: 560,
     coyoteTime: 100,        // ms pendant lesquelles on peut encore sauter après avoir quitté le sol
     jumpBufferTime: 120,    // ms pendant lesquelles un appui sur saut est mémorisé avant l'atterrissage
@@ -89,6 +90,7 @@ type FrameInput = {
     jumpPressed: boolean;
     jumpHeld: boolean;      // maintenu (sert au glide)
     dashPressed: boolean;
+    dashHeld: boolean;
 };
  
 /* ========================================================================== */
@@ -239,6 +241,7 @@ export default class GameScene extends Phaser.Scene
     private wasInOneWay!: boolean;   // chevauchait une plateforme T la frame d'avant
 
     private isDashing!: boolean;
+    private isRunning!: boolean;
     private isGliding!: boolean;
     private canFastFall!: boolean;
     private has_double_jump!: boolean;
@@ -292,6 +295,7 @@ export default class GameScene extends Phaser.Scene
         this.hasFinished = false;
  
         this.isDashing = false;
+        this.isRunning = false;
         this.isGliding = false;
         this.canFastFall = false;
         this.has_double_jump = true;
@@ -454,7 +458,7 @@ export default class GameScene extends Phaser.Scene
         this.updateGroundState(body, delta);
         this.updateOneWayRefill();
         this.tryDropThrough(body, delta, input);
-        this.tickDash(body, delta);
+        this.tickDash(body, delta, input);
         this.updateFacing(input);
         this.tryStartDash(body, input);
         this.updateHorizontalMovement(body, input);
@@ -536,7 +540,8 @@ export default class GameScene extends Phaser.Scene
             down: this.isDownHeld(),
             jumpPressed,
             jumpHeld: jumpKeys.some((key) => key.isDown),
-            dashPressed: JustDown(this.dashKey)
+            dashPressed: JustDown(this.dashKey),
+            dashHeld: this.dashKey.isDown
         };
     }
  
@@ -569,23 +574,30 @@ export default class GameScene extends Phaser.Scene
         }
     }
  
-    // Fait avancer le cooldown du dash et termine le dash en cours
-    private tickDash(body: Phaser.Physics.Arcade.Body, delta: number)
+    private tickDash(body: Phaser.Physics.Arcade.Body, delta: number, input: FrameInput)
     {
         if (this.dashCooldownTimer > 0)
         {
             this.dashCooldownTimer -= delta;
         }
- 
+
         if (this.isDashing)
         {
             this.dashTimer -= delta;
- 
+
             if (this.dashTimer <= 0)
             {
                 this.isDashing = false;
                 body.allowGravity = true;
+
+                // Fin du dash : si SHIFT est toujours maintenu, on enchaîne en courant
+                this.isRunning = input.dashHeld;
             }
+        }
+        else if (this.isRunning && !input.dashHeld)
+        {
+            // SHIFT relâché : on arrête de courir
+            this.isRunning = false;
         }
     }
  
@@ -669,6 +681,7 @@ export default class GameScene extends Phaser.Scene
     private startDash(body: Phaser.Physics.Arcade.Body)
     {
         this.isDashing = true;
+        this.isRunning = false;
         this.dashTimer = TUNING.dashDuration;
         this.dashDirection = this.facingDirection;
  
@@ -686,14 +699,16 @@ export default class GameScene extends Phaser.Scene
         {
             return;
         }
- 
+
+        const speed = this.isRunning ? TUNING.runSpeed : TUNING.walkSpeed;
+
         if (input.right && !input.left)
         {
-            body.setVelocityX(TUNING.walkSpeed);
+            body.setVelocityX(speed);
         }
         else if (input.left && !input.right)
         {
-            body.setVelocityX(-TUNING.walkSpeed);
+            body.setVelocityX(-speed);
         }
         else
         {
@@ -983,6 +998,7 @@ export default class GameScene extends Phaser.Scene
         body.allowGravity = true;
  
         this.isDashing = false;
+        this.isRunning = false;
         this.isGliding = false;
         this.canFastFall = false;
         this.has_double_jump = true;

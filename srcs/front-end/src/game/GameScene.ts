@@ -5,6 +5,9 @@ import { getVariant, pickTexture } from './tileVariants';
 import { map_gen } from './map_gen/map_gen.js';
 import type { GameMap } from './ColorGrid.js';
 import PlayerAnimator from './PlayerAnimator';
+import OnlineRace from './online/OnlineRace';
+import type OnlineClient from './online/OnlineClient';
+import type { OpponentInfo, PositionUpdate } from './online/protocol';
  
 /* ========================================================================== */
 /*  CONSTANTES                                                                */
@@ -69,6 +72,14 @@ const SOLID_COLORS: Record<string, number> = {
 };
  
 type Mode = 'solo' | 'online';
+
+// What the scene receives at startup (see Game.tsx)
+export type GameStartData = {
+    seed?: number;
+    mode?: Mode;
+    net?: OnlineClient;         // online only: the open connection (owned by OnlineLobby)
+    opponent?: OpponentInfo;    // online only
+};
  
 // Ce que le joueur fait pendant UNE frame (lu une seule fois dans update)
 type FrameInput = {
@@ -183,6 +194,9 @@ export default class GameScene extends Phaser.Scene
     private readonly onResultSaved: () => void;
     private seed = 0;
     private mode: Mode = 'solo';
+    private net: OnlineClient | null = null;
+    private opponent: OpponentInfo | null = null;
+    private online: OnlineRace | null = null;   // online mode only, created at the end of create()
  
     // --- Objets Phaser (créés dans create) ---
     private player!: Phaser.GameObjects.Rectangle;
@@ -258,13 +272,15 @@ export default class GameScene extends Phaser.Scene
  
     // Appelé à chaque démarrage de la scène, avant preload/create.
     // `data` vient de scene.start('GameScene', data).
-    init(data: { seed?: number; mode?: Mode })
+    init(data: GameStartData)
     {
         // Solo : seed aléatoire (donc map différente à chaque partie).
         // Online : le serveur donnera le même seed aux 2 joueurs.
         // AJUSTABLE : lance avec { seed: 676767 } pour rejouer une map précise (level design, debug).
         this.seed = data.seed ?? Math.floor(Math.random() * 2 ** 31);
         this.mode = data.mode ?? 'solo';
+        this.net = data.net ?? null;
+        this.opponent = data.opponent ?? null;
         console.log('Map seed:', this.seed);
  
         this.resetState();
@@ -299,6 +315,8 @@ export default class GameScene extends Phaser.Scene
  
         this.matchIdPromise = null;
         this.matchStartError = null;
+
+        this.online = null;
     }
  
     preload()
@@ -399,15 +417,33 @@ export default class GameScene extends Phaser.Scene
  
         this.createTimerText();
         this.setupControls();
+
+        if (this.mode === 'online')
+        {
+            this.createOnline();
+        }
     }
  
     update()
     {
         const body = this.player.body as Phaser.Physics.Arcade.Body;
         const delta = this.game.loop.delta;
+ 
+        // Online : position envoyée au serveur, fantôme de l'adversaire déplacé
+        this.online?.update(delta, () => this.localSnapshot());
 
-        this.updateTimer(delta);
-
+        // Online : figé pendant le 3-2-1 et une fois le match terminé (le chrono ne tourne pas non plus)
+        const frozen = this.online !== null && !this.online.canMove;
+        this.updateTimer(frozen ? 0 : delta);
+        if (frozen)
+        {
+            body.setVelocity(0, 0);
+            body.setAcceleration(0, 0);
+            body.allowGravity = false;
+            return;
+        }
+ 
+        // Après l'arrivée, plus aucun contrôle
         if (this.hasFinished)
         {
             return;
@@ -934,7 +970,8 @@ export default class GameScene extends Phaser.Scene
     // Toucher un pique : retour au départ (le chrono continue)
     private die()
     {
-        if (this.hasFinished)
+        // Online : pas de mort pendant le 3-2-1 ni après la fin du match
+        if (this.hasFinished || (this.online && !this.online.canMove))
         {
             return;
         }
@@ -978,22 +1015,78 @@ export default class GameScene extends Phaser.Scene
         body.allowGravity = false;
         this.isDashing = false;
  
-        this.addHudText(100, 'FINISH !', {
-            fontSize: '40px',
-            fontFamily: PIXEL_FONT,
-            color: '#55ff88',
-            stroke: '#171923',
-            strokeThickness: 6
-        });
- 
         if (this.mode === 'solo')
         {
+            this.addHudText(100, 'FINISH !', {
+                fontSize: '40px',
+                fontFamily: PIXEL_FONT,
+                color: '#55ff88',
+                stroke: '#171923',
+                strokeThickness: 6
+            });
             void this.recordMatchResult();
         }
-        // TODO online : envoyer { type: 'finish' } au serveur, puis attendre son message 'end'
-        //               pour afficher GAGNÉ / PERDU (le serveur décide du gagnant et enregistre le match)
+        else
+        {
+            // Online : on prévient le serveur, c'est LUI qui décide du gagnant (horloge du serveur),
+            // enregistre le match et répond par 'end' (VICTORY / DEFEAT affiché par OnlineRace)
+            this.online?.reportFinish();
+        }
     }
- 
+
+    /* ---------------------------------------------------------------------- */
+    /*  Online                                                                */
+    /* ---------------------------------------------------------------------- */
+
+    private createOnline()
+    {
+        if (!this.net || !this.opponent)
+        {
+            throw new Error('Online mode needs a connection and an opponent (see OnlineLobby).');
+        }
+
+        // Le joueur reste figé jusqu'à la fin du 3-2-1 (la gravité est rendue dans onGo)
+        const body = this.player.body as Phaser.Physics.Arcade.Body;
+        body.allowGravity = false;
+
+        this.online = new OnlineRace(this, {
+            net: this.net,
+            opponent: this.opponent,
+            startX: this.startX,
+            startY: this.startY,
+            width: PLAYER_WIDTH,
+            height: PLAYER_HEIGHT,
+            fontFamily: PIXEL_FONT,
+            formatTime,
+            onGo: () => { body.allowGravity = true; },
+            onResultSaved: this.onResultSaved
+        });
+
+        // La connexion appartient au lobby : ici on retire seulement nos écouteurs
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            this.online?.destroy();
+            this.online = null;
+        });
+    }
+
+    // Ce que l'adversaire a besoin de savoir pour dessiner mon fantôme
+    private localSnapshot(): PositionUpdate
+    {
+        const body = this.player.body as Phaser.Physics.Arcade.Body;
+        const facing = this.isDashing ? this.dashDirection : this.facingDirection;
+
+        return {
+            x: Math.round(this.player.x),
+            y: Math.round(this.player.y),
+            vx: Math.round(body.velocity.x),
+            vy: Math.round(body.velocity.y),
+            facing: facing >= 0 ? 1 : -1,
+            dashing: this.isDashing,
+            gliding: this.isGliding,
+            onFloor: body.onFloor()
+        };
+    }
+
     // Texte fixé à l'écran (ne bouge pas avec la caméra), centré horizontalement
     private addHudText(
         y: number,

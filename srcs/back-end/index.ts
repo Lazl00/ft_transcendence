@@ -32,7 +32,6 @@ app.register(rateLimit, {
 registerDb(app);
 registerUploads(app);
 registerAuth(app);
-app.register(websocket);
 
 // WebSocket support for the online races. maxPayload: our messages are < 200 bytes,
 // anything bigger is refused by the library before it reaches the handlers

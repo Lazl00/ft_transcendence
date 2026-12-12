@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import Game from './Game';
+import OnlineLobby from './OnlineLobby';
 import './HomePage.css';
 //import ColorGrid, { placeholderMap } from './ColorGrid';
 import MainMenuPage from './MainMenuPage';
@@ -50,6 +51,8 @@ function getStoredScreen(playerId: number): Screen {
 function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
     const [currentView, setCurrentView] = useState<Screen>(() => getStoredScreen(player.id));
     const [balanceRefreshKey, setCounter] = useState(0); // Dummy state to force re-render when needed
+    // Which game the 'new-game' screen shows: the solo game or the online lobby (matchmaking + race)
+    const [gameKind, setGameKind] = useState<'solo' | 'online'>('solo');
     const [incomingMessage, setIncomingMessage] = useState<ChatMessage | null>(null);
     const [unreadCounts, setUnreadCounts] = useState<ReadonlyMap<number, number>>(new Map());
     const [pendingFriendRequestCount, setPendingFriendRequestCount] = useState(0);
@@ -147,11 +150,11 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                     <section className="game-mode-selection" aria-labelledby="game-mode-title">
                         <h2 id="game-mode-title">Choose a game mode</h2>
                         <div className="game-mode-options">
-                            <button className="menu-button" onClick={() => setCurrentView('new-game')}>
+                            <button className="menu-button" onClick={() => { setGameKind('solo'); setCurrentView('new-game'); }}>
                                 Solo
                             </button>
-                            <button className="menu-button" type="button" disabled>
-                                Online (coming soon)
+                            <button className="menu-button" onClick={() => { setGameKind('online'); setCurrentView('new-game'); }}>
+                                Online
                             </button>
                         </div>
                     </section>
@@ -161,8 +164,19 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     {/* <ColorGrid map={placeholderMap} /> */}
-					<Game playerId={player.id} onResultSaved={onResultSaved} />
-                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>;
+                    {gameKind === 'online' ? (
+                        // The lobby has its own Back / Forfeit button: leaving closes the socket, the server handles the forfeit
+                        <OnlineLobby
+                            playerId={player.id}
+                            onResultSaved={onResultSaved}
+                            onExit={() => { setGameKind('solo'); setCurrentView('menu'); }}
+                        />
+                    ) : (
+                        <>
+                            <Game playerId={player.id} onResultSaved={onResultSaved} />
+                            <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                        </>
+                    )}
                 </>;
             case 'replay':
                 return <>

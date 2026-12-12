@@ -11,6 +11,8 @@ import shopRoutes from "./routes/shop";
 import achievementsRoutes from "./routes/achievements";
 import matchesRoutes from "./routes/matches";
 import chatRoutes from "./routes/chat";
+import leaderboardRoutes from "./routes/leaderboard";
+import onlineRoutes from "./routes/online";
 
 // Initiate a Fastify instance
 const app: FastifyInstance = Fastify({
@@ -33,6 +35,10 @@ registerUploads(app);
 registerAuth(app);
 app.register(websocket);
 
+// WebSocket support for the online races. maxPayload: our messages are < 200 bytes,
+// anything bigger is refused by the library before it reaches the handlers
+app.register(websocket, { options: { maxPayload: 2048 } });
+
 // Routes, all served under /api
 app.register(authRoutes, { prefix: '/api' });
 app.register(playersRoutes, { prefix: '/api' });
@@ -40,6 +46,8 @@ app.register(shopRoutes, { prefix: '/api' });
 app.register(achievementsRoutes, { prefix: '/api' });
 app.register(matchesRoutes, { prefix: '/api' });
 app.register(chatRoutes, { prefix: '/api' });
+app.register(leaderboardRoutes, { prefix: '/api' });
+app.register(onlineRoutes, { prefix: '/api' });
 
 app.register(async function (fastify) {
     fastify.get('/ws', { websocket: true }, (socket) => {

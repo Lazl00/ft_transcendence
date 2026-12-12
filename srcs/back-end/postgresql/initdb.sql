@@ -103,7 +103,7 @@ CREATE TABLE players_achievements (
 CREATE TABLE match_history (
     id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     gamemode VARCHAR(16) NOT NULL DEFAULT 'CLASSIC'
-        CHECK (gamemode IN ('CLASSIC')),
+        CHECK (gamemode IN ('CLASSIC', 'ONLINE')),   -- ONLINE: created and closed by the game server only
     status VARCHAR(16) NOT NULL DEFAULT 'STARTED'
         CHECK (status IN ('STARTED', 'FINISHED', 'ABANDONED', 'CANCELED')),
     started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -117,8 +117,13 @@ CREATE TABLE player_history (
     player_id INT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     match_id  INT NOT NULL REFERENCES match_history(id) ON DELETE CASCADE,
     is_winner BOOLEAN NOT NULL DEFAULT false,
+    finish_time_ms INT CHECK (finish_time_ms IS NULL OR finish_time_ms >= 0), -- winner's time, measured by the server
     PRIMARY KEY (player_id, match_id)
 );
 
 -- PK is sorted by player_id; this index makes "who played in match Y" fast
 CREATE INDEX player_history_match_id ON player_history (match_id);
+
+-- Leaderboard queries
+CREATE INDEX players_wins_idx ON players (wins DESC);
+CREATE INDEX players_level_idx ON players (level DESC, xp DESC);

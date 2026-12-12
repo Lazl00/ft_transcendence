@@ -3,6 +3,7 @@ import { apiFetch } from '../api';
 import { tileTextures } from './tileTextures';
 import { getVariant, pickTexture } from './tileVariants';
 import { map_gen } from './map_gen/map_gen.js';
+import { keepRunningWhenHidden } from './online/keepRunning';
 import type { GameMap } from './ColorGrid.js';
 import PlayerAnimator from './PlayerAnimator';
 import OnlineRace from './online/OnlineRace';
@@ -428,11 +429,10 @@ export default class GameScene extends Phaser.Scene
         }
     }
  
-    update()
+    update(_time: number, delta: number)
     {
         const body = this.player.body as Phaser.Physics.Arcade.Body;
-        const delta = this.game.loop.delta;
- 
+
         // Online : position envoyée au serveur, fantôme de l'adversaire déplacé
         this.online?.update(delta, () => this.localSnapshot());
 
@@ -446,7 +446,7 @@ export default class GameScene extends Phaser.Scene
             body.allowGravity = false;
             return;
         }
- 
+
         // Après l'arrivée, plus aucun contrôle
         if (this.hasFinished)
         {
@@ -549,12 +549,20 @@ export default class GameScene extends Phaser.Scene
     /*  Mouvement (appelé par update, dans cet ordre)                         */
     /* ---------------------------------------------------------------------- */
  
-    // Chronomètre : tourne jusqu'à l'arrivée (il continue après une mort)
     private updateTimer(delta: number)
     {
         if (!this.hasFinished)
         {
-            this.elapsedTime += delta;
+            const goAt = this.net?.goAt ?? null;
+
+            if (this.mode !== 'online' || goAt === null)
+            {
+                this.elapsedTime += delta;
+            }
+            else if (delta > 0)     // delta = 0 : joueur figé
+            {
+                this.elapsedTime = Math.max(0, performance.now() - goAt);
+            }
         }
         this.timerText.setText(formatTime(this.elapsedTime));
     }
@@ -1078,11 +1086,22 @@ export default class GameScene extends Phaser.Scene
             onResultSaved: this.onResultSaved
         });
 
+        // Le jeu continue d'avancer quand l'onglet est caché
+        const game = this.game;
+        const stopBackground = keepRunningWhenHidden(game);
+        // Sinon une touche enfoncée au moment de l'alt-tab reste "appuyée"
+        const releaseKeys = () => this.input.keyboard?.resetKeys();
+        game.events.on(Phaser.Core.Events.BLUR, releaseKeys);
+
         // La connexion appartient au lobby : ici on retire seulement nos écouteurs
-        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+        const leave = () => {
+            stopBackground();
+            game.events.off(Phaser.Core.Events.BLUR, releaseKeys);
             this.online?.destroy();
             this.online = null;
-        });
+        };
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, leave);
+        this.events.once(Phaser.Scenes.Events.DESTROY, leave);
     }
 
     // Ce que l'adversaire a besoin de savoir pour dessiner mon fantôme

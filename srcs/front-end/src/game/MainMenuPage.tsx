@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { apiFetch } from '../api';
-import './MainMenuPage.css';
-import type { Screen } from './PageTypes';
-import type { PlayerSession } from './PlayerSession';
+  import { useEffect, useState } from 'react';
+  import { apiFetch } from '../api';
+  import './MainMenuPage.css';
+  import type { Screen } from './PageTypes';
+  import type { PlayerSession } from './PlayerSession';
 
 interface HomeScreenProps {
   onSelectView: (view: Screen) => void;
@@ -13,20 +13,20 @@ interface HomeScreenProps {
   onLogout: () => void;
 }
 
-interface PlayerBalance {
-  id: number;
-  money: number;
-  xp: number;
-}
+  interface PlayerBalance {
+    id: number;
+    money: number;
+    xp: number;
+  }
 
-function isPlayerBalance(value: unknown): value is PlayerBalance {
-  return typeof value === 'object'
-    && value !== null
-    && 'id' in value
-    && typeof value.id === 'number'
-    && 'money' in value
-    && typeof value.money === 'number';
-}
+  function isPlayerBalance(value: unknown): value is PlayerBalance {
+    return typeof value === 'object'
+      && value !== null
+      && 'id' in value
+      && typeof value.id === 'number'
+      && 'money' in value
+      && typeof value.money === 'number';
+  }
 
 function MainMenuPage({
   onSelectView,
@@ -43,44 +43,44 @@ function MainMenuPage({
   const [coinError, setCoinError] = useState<string | null>(null);
   const [experienceError, setExperienceError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const controller = new AbortController();
+    useEffect(() => {
+      const controller = new AbortController();
 
-    async function loadCoinCount() {
-      setIsLoadingCoins(true);
-      setCoinError(null);
-
-      try {
-        // Fetch by the logged-in player's ID instead of showing the first player's balance.
-        const response = await apiFetch(`/api/players/${player.id}`, { signal: controller.signal });
-
-        if (!response.ok) {
-          throw new Error(`Could not load player balance (HTTP ${response.status}).`);
-        }
-
-        const result: unknown = await response.json();
-        if (!isPlayerBalance(result) || result.id !== player.id) {
-          throw new Error('The server returned an unexpected player profile.');
-        }
-
+      async function loadCoinCount() {
+        setIsLoadingCoins(true);
         setCoinError(null);
-        setCoinCount(result.money);
-        setExperienceError(null);
-        setExperience(result.xp);
-      } catch (loadError) {
-        if (controller.signal.aborted) return;
-        setCoinError(loadError instanceof Error ? loadError.message : 'Could not load player balance.');
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoadingCoins(false);
-          setIsLoadingExperience(false);
+
+        try {
+          // Fetch by the logged-in player's ID instead of showing the first player's balance.
+          const response = await apiFetch(`/api/players/${player.id}`, { signal: controller.signal });
+
+          if (!response.ok) {
+            throw new Error(`Could not load player balance (HTTP ${response.status}).`);
+          }
+
+          const result: unknown = await response.json();
+          if (!isPlayerBalance(result) || result.id !== player.id) {
+            throw new Error('The server returned an unexpected player profile.');
+          }
+
+          setCoinError(null);
+          setCoinCount(result.money);
+          setExperienceError(null);
+          setExperience(result.xp);
+        } catch (loadError) {
+          if (controller.signal.aborted) return;
+          setCoinError(loadError instanceof Error ? loadError.message : 'Could not load player balance.');
+        } finally {
+          if (!controller.signal.aborted) {
+            setIsLoadingCoins(false);
+            setIsLoadingExperience(false);
+          }
         }
       }
-    }
 
-    void loadCoinCount();
-    return () => controller.abort();
-  }, [player.id, balanceRefreshKey]);
+      void loadCoinCount();
+      return () => controller.abort();
+    }, [player.id, balanceRefreshKey]);
 
   return (
     <div className="home">
@@ -162,4 +162,4 @@ function MainMenuPage({
   );
 };
 
-export default MainMenuPage;
+  export default MainMenuPage;

@@ -41,14 +41,19 @@ export function map_gen(seed: number): GameMap
         previous = middle;
         level = middle.end;
     }
-	let option = find_start(MIDDLE_CHUNKS, level)
-	let end = END_CHUNKS[option[Math.floor(rand() * option.length)]]
+	const option = find_start(END_CHUNKS, level);
+    if (option.length === 0)
+        throw new Error(`Aucun chunk d'arrivée pour le niveau ${level} (seed ${seed})`);
+    const end = END_CHUNKS[option[Math.floor(rand() * option.length)]];
     sequence.push(end);
 
     // Assemblage : on écrit de haut en bas (comme les chunks), puis on inverse pour la matrice.
     const lines: string[] = [];
     for (let r = 0; r < CHUNK_H; r++)
     {
+        sequence.forEach((s, i) => {
+            if (!s) console.error('chunk undefined à l\'index', i, 'seed', seed, sequence);
+        });
         lines.push('W' + sequence.map((s) => s.rows[r]).join('') + 'W');
     }
 

@@ -285,7 +285,6 @@ export default class GameScene extends Phaser.Scene
         this.mode = data.mode ?? 'solo';
         this.net = data.net ?? null;
         this.opponent = data.opponent ?? null;
-        console.log('Map seed:', this.seed);
  
         this.resetState();
     }
@@ -329,11 +328,8 @@ export default class GameScene extends Phaser.Scene
         this.load.image('konami', 'terces.png');
         this.load.audio('konamiSound', 'terces.wav');
         PlayerAnimator.preload(this);
- 
         for (const [key, url] of Object.entries(tileTextures))
-        {
             this.load.image(key, url);
-        }
     }
  
     create()

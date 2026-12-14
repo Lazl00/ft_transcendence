@@ -3,8 +3,12 @@ import { apiFetch } from '../api';
 import { tileTextures } from './tileTextures';
 import { getVariant, pickTexture } from './tileVariants';
 import { map_gen } from './map_gen/map_gen.js';
+import { keepRunningWhenHidden } from './online/keepRunning';
 import type { GameMap } from './ColorGrid.js';
 import PlayerAnimator from './PlayerAnimator';
+import OnlineRace from './online/OnlineRace';
+import type OnlineClient from './online/OnlineClient';
+import type { OpponentInfo, PositionUpdate } from './online/protocol';
  
 /* ========================================================================== */
 /*  CONSTANTES                                                                */
@@ -31,7 +35,8 @@ const SPIKE_TIP_MARGIN = TILE * 0.35;   // px retirés en haut (la pointe)
 // Réglages de gameplay. Tout ce qui "se ressent" se règle ici.
 const TUNING = {
     walkSpeed: 330,
- 
+    runSpeed: 480,
+
     jumpSpeed: 560,
     coyoteTime: 100,        // ms pendant lesquelles on peut encore sauter après avoir quitté le sol
     jumpBufferTime: 120,    // ms pendant lesquelles un appui sur saut est mémorisé avant l'atterrissage
@@ -42,6 +47,8 @@ const TUNING = {
     dashDuration: 150,      // ms
     dashSpeed: 650,
  
+    dropThroughTime: 150,
+
     fastFallStartRatio: 0.66,   // part de la hauteur de saut à partir de laquelle le fast fall se débloque
     fastFallAcceleration: 3500,
  
@@ -67,6 +74,14 @@ const SOLID_COLORS: Record<string, number> = {
 };
  
 type Mode = 'solo' | 'online';
+
+// What the scene receives at startup (see Game.tsx)
+export type GameStartData = {
+    seed?: number;
+    mode?: Mode;
+    net?: OnlineClient;         // online only: the open connection (owned by OnlineLobby)
+    opponent?: OpponentInfo;    // online only
+};
  
 // Ce que le joueur fait pendant UNE frame (lu une seule fois dans update)
 type FrameInput = {
@@ -76,6 +91,7 @@ type FrameInput = {
     jumpPressed: boolean;
     jumpHeld: boolean;      // maintenu (sert au glide)
     dashPressed: boolean;
+    dashHeld: boolean;
 };
  
 /* ========================================================================== */
@@ -181,6 +197,9 @@ export default class GameScene extends Phaser.Scene
     private readonly onResultSaved: () => void;
     private seed = 0;
     private mode: Mode = 'solo';
+    private net: OnlineClient | null = null;
+    private opponent: OpponentInfo | null = null;
+    private online: OnlineRace | null = null;   // online mode only, created at the end of create()
  
     // --- Objets Phaser (créés dans create) ---
     private player!: Phaser.GameObjects.Rectangle;
@@ -218,7 +237,12 @@ export default class GameScene extends Phaser.Scene
     private elapsedTime!: number;
     private hasFinished!: boolean;
  
+    private dropThroughTimer!: number;
+    private inOneWay!: boolean;      // chevauche une plateforme T cette frame
+    private wasInOneWay!: boolean;   // chevauchait une plateforme T la frame d'avant
+
     private isDashing!: boolean;
+    private isRunning!: boolean;
     private isGliding!: boolean;
     private canFastFall!: boolean;
     private has_double_jump!: boolean;
@@ -252,13 +276,15 @@ export default class GameScene extends Phaser.Scene
  
     // Appelé à chaque démarrage de la scène, avant preload/create.
     // `data` vient de scene.start('GameScene', data).
-    init(data: { seed?: number; mode?: Mode })
+    init(data: GameStartData)
     {
         // Solo : seed aléatoire (donc map différente à chaque partie).
         // Online : le serveur donnera le même seed aux 2 joueurs.
         // AJUSTABLE : lance avec { seed: 676767 } pour rejouer une map précise (level design, debug).
         this.seed = data.seed ?? Math.floor(Math.random() * 2 ** 31);
         this.mode = data.mode ?? 'solo';
+        this.net = data.net ?? null;
+        this.opponent = data.opponent ?? null;
         console.log('Map seed:', this.seed);
  
         this.resetState();
@@ -270,6 +296,7 @@ export default class GameScene extends Phaser.Scene
         this.hasFinished = false;
  
         this.isDashing = false;
+        this.isRunning = false;
         this.isGliding = false;
         this.canFastFall = false;
         this.has_double_jump = true;
@@ -281,6 +308,10 @@ export default class GameScene extends Phaser.Scene
         this.dashTimer = 0;
         this.jumpStartY = 0;
  
+        this.dropThroughTimer = 0;
+        this.inOneWay = false;
+        this.wasInOneWay = false;
+
         this.facingDirection = 1;
         this.dashDirection = 1;
  
@@ -289,6 +320,8 @@ export default class GameScene extends Phaser.Scene
  
         this.matchIdPromise = null;
         this.matchStartError = null;
+
+        this.online = null;
     }
  
     preload()
@@ -350,12 +383,22 @@ export default class GameScene extends Phaser.Scene
             this.oneWayPlatforms,
             undefined,
             (playerObj, platformObj) => {
+                // On est en train de descendre volontairement : pas de collision
+                if (this.dropThroughTimer > 0)
+                {
+                    return false;
+                }
                 const p = (playerObj as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.Body;
                 const s = (platformObj as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.StaticBody;
-                // Collision seulement si on descend ET si on était au-dessus à la frame précédente
                 return p.velocity.y >= 0 && p.prev.y + p.height <= s.top + 4;
             }
         );
+
+        // Traverser une plateforme T (par le bas, en dash, en descendant) : on note juste qu'on est dedans.
+        // Être posé dessus ne compte pas (Arcade ne considère pas le simple contact comme un overlap).
+        this.physics.add.overlap(this.player, this.oneWayPlatforms, () => {
+            this.inOneWay = true;
+        });
 
         for (const hazard of this.hazards)
         {
@@ -379,26 +422,43 @@ export default class GameScene extends Phaser.Scene
  
         this.createTimerText();
         this.setupControls();
+
+        if (this.mode === 'online')
+        {
+            this.createOnline();
+        }
     }
  
-    update()
+    update(_time: number, delta: number)
     {
         const body = this.player.body as Phaser.Physics.Arcade.Body;
-        const delta = this.game.loop.delta;
- 
-        this.updateTimer(delta);
- 
+
+        // Online : position envoyée au serveur, fantôme de l'adversaire déplacé
+        this.online?.update(delta, () => this.localSnapshot());
+
+        // Online : figé pendant le 3-2-1 et une fois le match terminé (le chrono ne tourne pas non plus)
+        const frozen = this.online !== null && !this.online.canMove;
+        this.updateTimer(frozen ? 0 : delta);
+        if (frozen)
+        {
+            body.setVelocity(0, 0);
+            body.setAcceleration(0, 0);
+            body.allowGravity = false;
+            return;
+        }
+
         // Après l'arrivée, plus aucun contrôle
         if (this.hasFinished)
         {
             return;
         }
- 
+
         const input = this.readInput();
- 
-        // L'ordre compte : le sol recharge les capacités avant qu'on les utilise
+
         this.updateGroundState(body, delta);
-        this.tickDash(body, delta);
+        this.updateOneWayRefill();
+        this.tryDropThrough(body, delta, input);
+        this.tickDash(body, delta, input);
         this.updateFacing(input);
         this.tryStartDash(body, input);
         this.updateHorizontalMovement(body, input);
@@ -480,7 +540,8 @@ export default class GameScene extends Phaser.Scene
             down: this.isDownHeld(),
             jumpPressed,
             jumpHeld: jumpKeys.some((key) => key.isDown),
-            dashPressed: JustDown(this.dashKey)
+            dashPressed: JustDown(this.dashKey),
+            dashHeld: this.dashKey.isDown
         };
     }
  
@@ -488,12 +549,20 @@ export default class GameScene extends Phaser.Scene
     /*  Mouvement (appelé par update, dans cet ordre)                         */
     /* ---------------------------------------------------------------------- */
  
-    // Chronomètre : tourne jusqu'à l'arrivée (il continue après une mort)
     private updateTimer(delta: number)
     {
         if (!this.hasFinished)
         {
-            this.elapsedTime += delta;
+            const goAt = this.net?.goAt ?? null;
+
+            if (this.mode !== 'online' || goAt === null)
+            {
+                this.elapsedTime += delta;
+            }
+            else if (delta > 0)     // delta = 0 : joueur figé
+            {
+                this.elapsedTime = Math.max(0, performance.now() - goAt);
+            }
         }
         this.timerText.setText(formatTime(this.elapsedTime));
     }
@@ -513,23 +582,30 @@ export default class GameScene extends Phaser.Scene
         }
     }
  
-    // Fait avancer le cooldown du dash et termine le dash en cours
-    private tickDash(body: Phaser.Physics.Arcade.Body, delta: number)
+    private tickDash(body: Phaser.Physics.Arcade.Body, delta: number, input: FrameInput)
     {
         if (this.dashCooldownTimer > 0)
         {
             this.dashCooldownTimer -= delta;
         }
- 
+
         if (this.isDashing)
         {
             this.dashTimer -= delta;
- 
+
             if (this.dashTimer <= 0)
             {
                 this.isDashing = false;
                 body.allowGravity = true;
+
+                // Fin du dash : si SHIFT est toujours maintenu, on enchaîne en courant
+                this.isRunning = input.dashHeld;
             }
+        }
+        else if (this.isRunning && !input.dashHeld)
+        {
+            // SHIFT relâché : on arrête de courir
+            this.isRunning = false;
         }
     }
  
@@ -546,6 +622,46 @@ export default class GameScene extends Phaser.Scene
         }
     }
  
+    // Entrer dans une plateforme traversable rend le double saut.
+    // La physique tourne AVANT update(), donc inOneWay reflète bien cette frame.
+    private updateOneWayRefill()
+    {
+        if (this.inOneWay && !this.wasInOneWay)
+        {
+            this.has_double_jump = true;
+        }
+        this.wasInOneWay = this.inOneWay;
+        this.inOneWay = false;   // l'overlap le remettra à true s'il y a encore contact
+    }
+
+    // Bas + posé sur une plateforme traversable = on passe à travers
+    private tryDropThrough(body: Phaser.Physics.Arcade.Body, delta: number, input: FrameInput)
+    {
+        if (this.dropThroughTimer > 0)
+        {
+            this.dropThroughTimer -= delta;
+            return;
+        }
+
+        if (!input.down || this.isDashing || !body.onFloor() || !this.isStandingOnOneWay(body))
+        {
+            return;
+        }
+
+        this.dropThroughTimer = TUNING.dropThroughTime;
+        this.coyoteTimer = 0;   // descendre ne doit pas offrir un saut "au sol" gratuit
+    }
+
+    private isStandingOnOneWay(body: Phaser.Physics.Arcade.Body): boolean
+    {
+        return this.oneWayPlatforms.getChildren().some((obj) => {
+            const s = (obj as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.StaticBody;
+            return Math.abs(body.bottom - s.top) <= 2
+                && body.right > s.left
+                && body.left < s.right;
+        });
+    }
+
     private tryStartDash(body: Phaser.Physics.Arcade.Body, input: FrameInput)
     {
         if (!input.dashPressed || this.isDashing)
@@ -573,6 +689,7 @@ export default class GameScene extends Phaser.Scene
     private startDash(body: Phaser.Physics.Arcade.Body)
     {
         this.isDashing = true;
+        this.isRunning = false;
         this.dashTimer = TUNING.dashDuration;
         this.dashDirection = this.facingDirection;
  
@@ -590,14 +707,16 @@ export default class GameScene extends Phaser.Scene
         {
             return;
         }
- 
+
+        const speed = this.isRunning ? TUNING.runSpeed : TUNING.walkSpeed;
+
         if (input.right && !input.left)
         {
-            body.setVelocityX(TUNING.walkSpeed);
+            body.setVelocityX(speed);
         }
         else if (input.left && !input.right)
         {
-            body.setVelocityX(-TUNING.walkSpeed);
+            body.setVelocityX(-speed);
         }
         else
         {
@@ -874,7 +993,8 @@ export default class GameScene extends Phaser.Scene
     // Toucher un pique : retour au départ (le chrono continue)
     private die()
     {
-        if (this.hasFinished)
+        // Online : pas de mort pendant le 3-2-1 ni après la fin du match
+        if (this.hasFinished || (this.online && !this.online.canMove))
         {
             return;
         }
@@ -886,10 +1006,13 @@ export default class GameScene extends Phaser.Scene
         body.allowGravity = true;
  
         this.isDashing = false;
+        this.isRunning = false;
         this.isGliding = false;
         this.canFastFall = false;
         this.has_double_jump = true;
         this.has_air_dash = true;
+
+        this.dropThroughTimer = 0;
  
         this.dashTimer = 0;
         this.coyoteTimer = 0;
@@ -916,22 +1039,89 @@ export default class GameScene extends Phaser.Scene
         body.allowGravity = false;
         this.isDashing = false;
  
-        this.addHudText(100, 'FINISH !', {
-            fontSize: '40px',
-            fontFamily: PIXEL_FONT,
-            color: '#55ff88',
-            stroke: '#171923',
-            strokeThickness: 6
-        });
- 
         if (this.mode === 'solo')
         {
+            this.addHudText(100, 'FINISH !', {
+                fontSize: '40px',
+                fontFamily: PIXEL_FONT,
+                color: '#55ff88',
+                stroke: '#171923',
+                strokeThickness: 6
+            });
             void this.recordMatchResult();
         }
-        // TODO online : envoyer { type: 'finish' } au serveur, puis attendre son message 'end'
-        //               pour afficher GAGNÉ / PERDU (le serveur décide du gagnant et enregistre le match)
+        else
+        {
+            // Online : on prévient le serveur, c'est LUI qui décide du gagnant (horloge du serveur),
+            // enregistre le match et répond par 'end' (VICTORY / DEFEAT affiché par OnlineRace)
+            this.online?.reportFinish();
+        }
     }
- 
+
+    /* ---------------------------------------------------------------------- */
+    /*  Online                                                                */
+    /* ---------------------------------------------------------------------- */
+
+    private createOnline()
+    {
+        if (!this.net || !this.opponent)
+        {
+            throw new Error('Online mode needs a connection and an opponent (see OnlineLobby).');
+        }
+
+        // Le joueur reste figé jusqu'à la fin du 3-2-1 (la gravité est rendue dans onGo)
+        const body = this.player.body as Phaser.Physics.Arcade.Body;
+        body.allowGravity = false;
+
+        this.online = new OnlineRace(this, {
+            net: this.net,
+            opponent: this.opponent,
+            startX: this.startX,
+            startY: this.startY,
+            width: PLAYER_WIDTH,
+            height: PLAYER_HEIGHT,
+            fontFamily: PIXEL_FONT,
+            formatTime,
+            onGo: () => { body.allowGravity = true; },
+            onResultSaved: this.onResultSaved
+        });
+
+        // Le jeu continue d'avancer quand l'onglet est caché
+        const game = this.game;
+        const stopBackground = keepRunningWhenHidden(game);
+        // Sinon une touche enfoncée au moment de l'alt-tab reste "appuyée"
+        const releaseKeys = () => this.input.keyboard?.resetKeys();
+        game.events.on(Phaser.Core.Events.BLUR, releaseKeys);
+
+        // La connexion appartient au lobby : ici on retire seulement nos écouteurs
+        const leave = () => {
+            stopBackground();
+            game.events.off(Phaser.Core.Events.BLUR, releaseKeys);
+            this.online?.destroy();
+            this.online = null;
+        };
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, leave);
+        this.events.once(Phaser.Scenes.Events.DESTROY, leave);
+    }
+
+    // Ce que l'adversaire a besoin de savoir pour dessiner mon fantôme
+    private localSnapshot(): PositionUpdate
+    {
+        const body = this.player.body as Phaser.Physics.Arcade.Body;
+        const facing = this.isDashing ? this.dashDirection : this.facingDirection;
+
+        return {
+            x: Math.round(this.player.x),
+            y: Math.round(this.player.y),
+            vx: Math.round(body.velocity.x),
+            vy: Math.round(body.velocity.y),
+            facing: facing >= 0 ? 1 : -1,
+            dashing: this.isDashing,
+            gliding: this.isGliding,
+            onFloor: body.onFloor()
+        };
+    }
+
     // Texte fixé à l'écran (ne bouge pas avec la caméra), centré horizontalement
     private addHudText(
         y: number,

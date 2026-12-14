@@ -12,15 +12,23 @@ export type PlayerState = {
     hasFinished: boolean;
 };
 
+const DEFAULT_SKIN = 'rose';
+
+// Un nom de skin vient un jour de la DB : on n'accepte que des noms sûrs pour le chemin du fichier
+const safeSkin = (skin?: string) =>
+    skin && /^[a-z0-9_-]+$/i.test(skin) ? skin : DEFAULT_SKIN;
+
+const texKey = (skin: string, name: AnimName) => `player-${skin}-${name}`;
+
 // Taille d'une image dans les spritesheets
-const FRAME_WIDTH = 32;
+const FRAME_WIDTH = 48;
 const FRAME_HEIGHT = 48;
 
 // Un fichier public/player/<nom>.png par animation, images côte à côte.
 // Le nombre d'images est détecté tout seul.
 // repeat : -1 = en boucle, 0 = une seule fois
 const ANIMATIONS = {
-    idle:       { frameRate: 3,  repeat: -1 },
+    idle:       { frameRate: 1,  repeat: -1 },
     run:        { frameRate: 12, repeat: -1 },
     jump:       { frameRate: 12, repeat: 0 },
     doubleJump: { frameRate: 16, repeat: -1 },
@@ -36,61 +44,93 @@ const NAMES = Object.keys(ANIMATIONS) as AnimName[];
 
 // Les placeholders sont blancs, la teinte leur donne leur couleur.
 // Avec tes sprites en couleur, mets NORMAL_TINT à 0xffffff.
-const NORMAL_TINT = 0x48a9ff;
-const NO_DOUBLE_JUMP_TINT = 0x41647D;
+const NORMAL_TINT = 0xffffff;
+const NO_DOUBLE_JUMP_TINT = 0xA8A8A8;
 
 export default class PlayerAnimator
 {
     private sprite: Phaser.GameObjects.Sprite;
     private target: Phaser.GameObjects.Rectangle;
     private getState: () => PlayerState;
+    private scene: Phaser.Scene;
+    private skin: string;
 
-    // À appeler dans le preload() de la scène
-    static preload(scene: Phaser.Scene)
+    // À appeler dans le preload() de la scène (skin par défaut : public/player/rose/)
+    static preload(scene: Phaser.Scene, skin: string = DEFAULT_SKIN)
     {
+        skin = safeSkin(skin);
         for (const name of NAMES)
         {
-            scene.load.spritesheet(`player-${name}`, `player/${name}.png`, {
+            scene.load.spritesheet(texKey(skin, name), `player/${skin}/${name}.png`, {
                 frameWidth: FRAME_WIDTH,
                 frameHeight: FRAME_HEIGHT
             });
         }
     }
 
+    // Pour plus tard : charge un skin à la volée (ex. celui reçu de la DB), sans passer par le preload
+    static ensureSkin(scene: Phaser.Scene, skin: string): Promise<string>
+    {
+        skin = safeSkin(skin);
+        return new Promise(resolve => {
+            if (scene.textures.exists(texKey(skin, NAMES[0]))) return resolve(skin);
+
+            PlayerAnimator.preload(scene, skin);
+            scene.load.once(Phaser.Loader.Events.COMPLETE, () => resolve(skin));
+            scene.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, () => resolve(DEFAULT_SKIN)); // skin introuvable -> rose
+            scene.load.start();
+        });
+    }
+
     constructor(
         scene: Phaser.Scene,
         target: Phaser.GameObjects.Rectangle,
-        getState: () => PlayerState
+        getState: () => PlayerState,
+        skin: string = DEFAULT_SKIN
     )
     {
+        this.scene = scene;
         this.target = target;
         this.getState = getState;
+        this.skin = safeSkin(skin);
 
-        for (const name of NAMES)
-        {
-            const key = `player-${name}`;
+        this.createAnims(this.skin);
 
-            if (!scene.anims.exists(key))
-            {
-                scene.anims.create({
-                    key,
-                    frames: scene.anims.generateFrameNumbers(key, {}),
-                    ...ANIMATIONS[name]
-                });
-            }
-        }
-
-        // Le rectangle reste la hitbox, le sprite le remplace à l'écran
         target.setVisible(false);
 
-        // Origine en bas au centre : les pieds restent alignés avec la hitbox
-        this.sprite = scene.add.sprite(target.x, target.y, 'player-idle').setOrigin(0.5, 1);
+        this.sprite = scene.add.sprite(target.x, target.y, texKey(this.skin, 'idle'))
+            .setOrigin(0.5, 1)
+            .setScale(1.5);
 
-        // POST_UPDATE : après la physique, pour éviter un décalage d'une image
         scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.update, this);
         scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
             scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.update, this);
         });
+    }
+
+    private createAnims(skin: string)
+    {
+        for (const name of NAMES)
+        {
+            const key = texKey(skin, name);
+            if (!this.scene.anims.exists(key))
+            {
+                this.scene.anims.create({
+                    key,
+                    frames: this.scene.anims.generateFrameNumbers(key, {}),
+                    ...ANIMATIONS[name]
+                });
+            }
+        }
+    }
+
+    // Changer de skin en cours de partie (le skin doit être chargé : voir ensureSkin)
+    setSkin(skin: string)
+    {
+        skin = safeSkin(skin);
+        if (!this.scene.textures.exists(texKey(skin, NAMES[0]))) return;
+        this.createAnims(skin);
+        this.skin = skin;
     }
 
     private update()
@@ -101,11 +141,9 @@ export default class PlayerAnimator
         this.sprite.setFlipX(state.facing < 0);
         this.sprite.setTint(state.hasDoubleJump ? NORMAL_TINT : NO_DOUBLE_JUMP_TINT);
 
-        // true : ne relance pas une animation déjà en cours
-        this.sprite.play(`player-${this.pickAnimation(state)}`, true);
+        this.sprite.play(texKey(this.skin, this.pickAnimation(state)), true);
     }
 
-    // L'ordre des tests définit la priorité
     private pickAnimation(state: PlayerState): AnimName
     {
         if (state.hasFinished) return 'idle';

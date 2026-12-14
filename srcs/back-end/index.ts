@@ -1,5 +1,6 @@
 import Fastify, { FastifyInstance } from "fastify";
 import rateLimit from '@fastify/rate-limit';
+import websocket from '@fastify/websocket';
 import { mkdir } from "node:fs/promises";
 import { registerDb } from "./plugins/db";
 import { registerUploads, UPLOAD_DIR } from "./plugins/uploads";
@@ -9,6 +10,8 @@ import playersRoutes from "./routes/players";
 import shopRoutes from "./routes/shop";
 import achievementsRoutes from "./routes/achievements";
 import matchesRoutes from "./routes/matches";
+import leaderboardRoutes from "./routes/leaderboard";
+import onlineRoutes from "./routes/online";
 
 // Initiate a Fastify instance
 const app: FastifyInstance = Fastify({
@@ -30,12 +33,28 @@ registerDb(app);
 registerUploads(app);
 registerAuth(app);
 
+// WebSocket support for the online races. maxPayload: our messages are < 200 bytes,
+// anything bigger is refused by the library before it reaches the handlers
+app.register(websocket, { options: { maxPayload: 2048 } });
+
 // Routes, all served under /api
 app.register(authRoutes, { prefix: '/api' });
 app.register(playersRoutes, { prefix: '/api' });
 app.register(shopRoutes, { prefix: '/api' });
 app.register(achievementsRoutes, { prefix: '/api' });
 app.register(matchesRoutes, { prefix: '/api' });
+app.register(leaderboardRoutes, { prefix: '/api' });
+app.register(onlineRoutes, { prefix: '/api' });
+
+app.register(async function (fastify) {
+    fastify.get('/ws', { websocket: true }, (socket) => {
+        socket.send(JSON.stringify({ type: 'hello', message: 'WS connecté !' }));
+
+        socket.on('message', (raw) => {
+            socket.send(`echo: ${raw.toString()}`);
+        });
+    });
+});
 
 // Start the server once all routes are declared
 const start = async () => {

@@ -121,3 +121,66 @@ h2 {
     outline: 2px solid white;
     outline-offset: 2px;
 }
+
+.online-lobby {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    color: white;
+    text-align: center;
+}
+
+.online-lobby p {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.online-lobby .error {
+    color: #ff6b6b;
+}
+
+.online-lobby-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 1rem;
+}
+
+.mode-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    min-width: 10rem;
+    padding: 1.5rem 2rem;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: bold;
+    color: white;
+    background-color: #4f46e5;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.1s;
+}
+
+.mode-button i {
+    font-size: 3rem;   /* taille des icônes : ajuste ici */
+}
+
+.mode-button:hover {
+    background-color: #6359f0;
+}
+
+.mode-button:active {
+    transform: scale(0.97);
+}
+
+.mode-button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+}

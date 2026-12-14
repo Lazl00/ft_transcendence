@@ -42,11 +42,21 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                     <section className="game-mode-selection" aria-labelledby="game-mode-title">
                         <h2 id="game-mode-title">Choose a game mode</h2>
                         <div className="game-mode-options">
-                            <button className="menu-button" onClick={() => { setGameKind('solo'); setCurrentView('new-game'); }}>
-                                Solo
+                            <button
+                                className="mode-button"
+                                type="button"
+                                onClick={() => { setGameKind('solo'); setCurrentView('new-game'); }}
+                            >
+                                <i className="fa-solid fa-user"></i>
+                                <span>Solo</span>
                             </button>
-                            <button className="menu-button" onClick={() => { setGameKind('online'); setCurrentView('new-game'); }}>
-                                Online
+                            <button
+                                className="mode-button"
+                                type="button"
+                                onClick={() => { setGameKind('online'); setCurrentView('new-game'); }}
+                            >
+                                <i className="fa-solid fa-globe"></i>
+                                <span>Online</span>
                             </button>
                         </div>
                     </section>

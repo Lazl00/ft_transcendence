@@ -126,7 +126,7 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
             onClick={() => onSelectView('profile')}
             aria-label={`View ${player.username}'s profile`}
           >
-            <img className="player-avatar" src="/imgs/skins/skin_base-32x.png" alt="Player avatar" />
+            <img className="player-avatar" src={player.avatar_path} alt={`${player.username}'s avatar`} />
           </button>
           <p className="experience" aria-label={`${player.username}'s experience`}>
             {isLoadingExperience ? '...' : experience === null ? '—' : experience}XP 

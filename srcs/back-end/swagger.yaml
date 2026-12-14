@@ -9,7 +9,7 @@ info:
     **Authentication:** every route needs a logged-in player, except `POST /api/auth/register`
     and `POST /api/auth/login`. Both set a `sid` session cookie (httpOnly, Secure, SameSite=Strict,
     path `/api`, valid 7 days) that the browser then sends automatically with every API request.
-    Routes that change a player's data only accept the logged-in player's own id; other ids get `403`.
+    Routes exposing or changing per-player data only accept the logged-in player's own id; other ids get `403`.
 
 servers:
   - url: https://localhost:8080
@@ -31,6 +31,8 @@ tags:
     description: Achievements
   - name: Matches
     description: Match history
+  - name: Chat
+    description: Friend-only direct messages and live message delivery
 
 paths:
   /api/auth/register:
@@ -515,8 +517,210 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Players]
+      summary: Send a friend request
+      description: Creates a pending request from the logged-in player to the specified player.
+      operationId: sendFriendRequest
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FriendRequest'
+      responses:
+        '201':
+          description: Friend request sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [pending] }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '409':
+          description: A request or friendship already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/players/{id}/friends/{friendId}:
+    patch:
+      tags: [Players]
+      summary: Accept a friend request
+      description: Accepts a pending request that the other player sent to the logged-in player.
+      operationId: acceptFriendRequest
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/FriendIdPath'
+      responses:
+        '200':
+          description: Accepted friend request
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [player1, player2, invite_status]
+                properties:
+                  player1: { type: integer }
+                  player2: { type: integer }
+                  invite_status: { type: string, enum: [accepted] }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Incoming friend request not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Players]
+      summary: Decline a request or remove a friend
+      operationId: removeFriend
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/FriendIdPath'
+      responses:
+        '204':
+          description: Friend request or friendship removed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Friend request or friendship not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/players/search:
+    get:
+      tags: [Players]
+      summary: Search for players by username
+      description: Returns up to 20 players not already in a friendship or pending request with the logged-in player.
+      operationId: searchPlayers
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+      responses:
+        '200':
+          description: Matching players
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlayerSearchResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/chat/events:
+    get:
+      tags: [Chat]
+      summary: Subscribe to incoming chat messages
+      description: Authenticated server-sent event stream. New messages arrive as `message` events.
+      operationId: subscribeToChatMessages
+      responses:
+        '200':
+          description: Server-sent events stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/chat/{friendId}/messages:
+    get:
+      tags: [Chat]
+      summary: Load chat history
+      description: Returns the latest 100 messages, oldest first. Both players must be accepted friends.
+      operationId: getChatMessages
+      parameters:
+        - $ref: '#/components/parameters/FriendIdPath'
+      responses:
+        '200':
+          description: Chat history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChatMessage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Chat is only available to accepted friends
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Chat]
+      summary: Send a direct message
+      description: Persists and immediately delivers a message to an accepted friend.
+      operationId: sendChatMessage
+      parameters:
+        - $ref: '#/components/parameters/FriendIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewChatMessage'
+      responses:
+        '201':
+          description: Message saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Chat is only available to accepted friends
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -848,6 +1052,15 @@ components:
         type: integer
         minimum: 1
         maximum: 2147483647
+    FriendIdPath:
+      name: friendId
+      in: path
+      required: true
+      description: Friend's player id
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
 
   responses:
     BadRequest:
@@ -967,6 +1180,39 @@ components:
         avatar_path:   { type: string, maxLength: 255, example: /avatars/defaults/default2.png }
         invite_status: { type: string, enum: [pending, accepted], example: accepted }
         sent_by_me:    { type: boolean, description: True if the requested player sent the invite, example: true }
+
+    FriendRequest:
+      type: object
+      required: [friendId]
+      additionalProperties: false
+      properties:
+        friendId: { type: integer, minimum: 1, maximum: 2147483647, example: 2 }
+
+    PlayerSearchResult:
+      type: object
+      required: [id, username, level, avatar_path]
+      properties:
+        id:          { type: integer, example: 2 }
+        username:    { type: string, maxLength: 32, example: Bob }
+        level:       { type: integer, example: 4 }
+        avatar_path: { type: string, maxLength: 255, example: /avatars/defaults/default2.png }
+
+    NewChatMessage:
+      type: object
+      required: [body]
+      additionalProperties: false
+      properties:
+        body: { type: string, minLength: 1, maxLength: 2000, example: 'Hey, want to play?' }
+
+    ChatMessage:
+      type: object
+      required: [id, sender_id, recipient_id, body, sent_at]
+      properties:
+        id:           { type: string, format: int64, example: '42' }
+        sender_id:    { type: integer, example: 1 }
+        recipient_id: { type: integer, example: 2 }
+        body:         { type: string, maxLength: 2000, example: 'Hey, want to play?' }
+        sent_at:      { type: string, format: date-time, example: '2026-12-14T08:30:00.000Z' }
 
     ShopItem:
       type: object

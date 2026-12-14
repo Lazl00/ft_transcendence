@@ -78,6 +78,15 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
     <div className="home">
       <div className="home-menu">
         <div className="menu-side menu-left">
+          <button
+            className="menu-button nav-button"
+            type="button"
+            aria-label="Friends and chat"
+            title="Friends and chat"
+            onClick={() => onSelectView('friends')}
+          >
+            <i className="fa-solid fa-user-group"></i>
+          </button>
           <button className="menu-button nav-button" onClick={() => onSelectView('stats')}><i className="fa-solid fa-list"></i></button>
           <button className="menu-button nav-button" onClick={() => onSelectView('replay')}><i className="fa-solid fa-arrow-rotate-left"></i></button>
           <button className="menu-button nav-button" onClick={() => onSelectView('achievement')}><i className="fa-solid fa-trophy"></i></button>

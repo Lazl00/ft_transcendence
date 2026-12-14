@@ -11,6 +11,7 @@ import ProfilePage from './ProfilePage';
 import Achievements from './Achievement';
 import InventoryPage from './InventoryPage';
 import LeaderboardPage from './LeaderboardPage';
+import FriendsPage from './FriendsPage';
 
 // The HomePage component manages the navigation between different screens of the game.
 interface HomePageProps {
@@ -97,6 +98,12 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
                     <ProfilePage player={player} onPlayerUpdate={onPlayerUpdate} />
+                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                </>;
+            case 'friends':
+                return <>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} />
+                    <FriendsPage player={player} />
                     <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             default:

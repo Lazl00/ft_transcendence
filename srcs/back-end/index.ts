@@ -9,6 +9,7 @@ import playersRoutes from "./routes/players";
 import shopRoutes from "./routes/shop";
 import achievementsRoutes from "./routes/achievements";
 import matchesRoutes from "./routes/matches";
+import chatRoutes from "./routes/chat";
 
 // Initiate a Fastify instance
 const app: FastifyInstance = Fastify({
@@ -36,11 +37,27 @@ app.register(playersRoutes, { prefix: '/api' });
 app.register(shopRoutes, { prefix: '/api' });
 app.register(achievementsRoutes, { prefix: '/api' });
 app.register(matchesRoutes, { prefix: '/api' });
+app.register(chatRoutes, { prefix: '/api' });
 
 // Start the server once all routes are declared
 const start = async () => {
     try {
         // Make sure the avatar upload folder exists before accepting uploads
+        await app.ready();
+        await app.pg.query(
+            `CREATE TABLE IF NOT EXISTS chat_messages (
+                id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                sender_id INT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+                recipient_id INT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+                body VARCHAR(2000) NOT NULL CHECK (length(btrim(body)) BETWEEN 1 AND 2000),
+                sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                CHECK (sender_id <> recipient_id)
+            )`
+        );
+        await app.pg.query(
+            `CREATE INDEX IF NOT EXISTS chat_messages_pair_order
+             ON chat_messages (LEAST(sender_id, recipient_id), GREATEST(sender_id, recipient_id), id)`
+        );
         await mkdir(UPLOAD_DIR, { recursive: true });
 
         // 0.0.0.0 = listen on all interfaces, required to be reachable from outside the container

@@ -100,6 +100,26 @@
     padding: 1rem 1rem;
 }
 
+.nav-button-wrapper {
+    position: relative;
+    display: inline-flex;
+}
+
+.nav-unread-count {
+    position: absolute;
+    top: -0.45rem;
+    right: -0.45rem;
+    min-width: 1.35rem;
+    padding: 0.25rem;
+    border: 2px solid #182033;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font: 0.65rem Arial, sans-serif;
+    text-align: center;
+    pointer-events: none;
+}
+
 .play-button {
     width: auto;
     height: auto;

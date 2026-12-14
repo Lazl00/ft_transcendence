@@ -8,6 +8,7 @@ import { UPLOAD_DIR, UPLOAD_URL_PREFIX } from "../plugins/uploads";
 import { isSelf } from "../plugins/auth";
 import { detectImageExt } from "../utils/image";
 import { friendActionSchema, friendRequestSchema, playerSearchSchema } from "../schemas/social";
+import { publishSocialEvent } from "../social-events";
 
 // Players profiles, avatar and friendlist
 const playersRoutes: FastifyPluginAsync = async (app) => {
@@ -207,6 +208,11 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
             );
             if (rows.length === 0)
                 return reply.code(409).send({ statusCode: 409, error: 'Conflict', message: 'A friend request or friendship already exists' });
+            publishSocialEvent(friendId, {
+                type: 'friend_request',
+                sender_id: req.params.id,
+                recipient_id: friendId,
+            });
             return reply.code(201).send({ status: 'pending' });
         }
     );

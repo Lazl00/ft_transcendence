@@ -13,7 +13,7 @@ export type PlayerState = {
 };
 
 // Taille d'une image dans les spritesheets
-const FRAME_WIDTH = 32;
+const FRAME_WIDTH = 48;
 const FRAME_HEIGHT = 48;
 
 // Un fichier public/player/<nom>.png par animation, images côte à côte.
@@ -37,8 +37,7 @@ const NAMES = Object.keys(ANIMATIONS) as AnimName[];
 // Les placeholders sont blancs, la teinte leur donne leur couleur.
 // Avec tes sprites en couleur, mets NORMAL_TINT à 0xffffff.
 const NORMAL_TINT = 0xffffff;
-const NO_DOUBLE_JUMP_TINT = 0x66869A;
-
+const NO_DOUBLE_JUMP_TINT = 0xA8A8A8;
 export default class PlayerAnimator
 {
     private sprite: Phaser.GameObjects.Sprite;

@@ -636,7 +636,7 @@ export const MIDDLE_CHUNKS: Chunk[] = [
     `),
 
     // BAS -> BAS : petit trou à franchir
-    defineChunk('pit_low', 4, [4],`
+    defineChunk('pit_low_deep', 4, [4],`
         RRRRRRRRRR
         ..........
         ..........

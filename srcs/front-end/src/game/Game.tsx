@@ -45,7 +45,7 @@ export default function Game({ playerId, onResultSaved, mode, seed, net, opponen
                 default: 'arcade',
                 arcade: {
                     gravity: { x: 0, y: 1500 },
-                    debug: false
+                    debug: false //c'est pour afficher les hitboxes
                 }
             }
         });

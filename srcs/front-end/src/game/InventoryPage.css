@@ -40,6 +40,7 @@
 
 .inventory-card__image {
   object-fit: cover;
+  object-position: left; /* sprite sheet: show only the first frame */
 }
 
 .inventory-card__placeholder {

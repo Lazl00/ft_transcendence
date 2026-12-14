@@ -4,13 +4,20 @@
     box-sizing: border-box;
 }
 
-html,
-body,
-#root {
+html {
     width: 100%;
-    min-height: 100%;
+    height: 100%;
+}
+
+body, #root {
+    width: 100%;
+    min-height: 150vh;
 }
 
 body {
-    background: #0b0d14;
+    background-color: #0b0d14;
+    background-image: url('chemin/vers/votre-image.jpg');
+    background-size: 100% auto; /* Adapte l'image à la largeur et conserve ses proportions en hauteur */
+    background-position: top center; /* Cale le haut de l'image en haut de la page */
+    background-repeat: no-repeat;
 }

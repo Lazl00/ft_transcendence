@@ -67,21 +67,30 @@ export default function OnlineLobby({ playerId, onResultSaved, onExit }: OnlineL
 
     return (
         <div className="online-lobby">
-            {error && <p className="error">{error}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
 
-            {phase === 'idle' && <button onClick={search}>Find an opponent</button>}
+            <div className="online-lobby-actions">
+                {phase === 'idle' && (
+                    <button className="mode-button" type="button" onClick={search}>
+                        <i className="fa-solid fa-magnifying-glass"></i>
+                        <span>Find an opponent</span>
+                    </button>
+                )}
 
-            {phase === 'searching' && (
-                <>
-                    <p>Searching for an opponent...</p>
-                    <button onClick={cancelSearch}>Cancel</button>
-                </>
-            )}
+                {phase === 'searching' && (
+                    <>
+                        <p>Searching for an opponent...</p>
+                        <button className="mode-button" type="button" onClick={cancelSearch}>
+                            <i className="fa-solid fa-xmark"></i>
+                            <span>Cancel</span>
+                        </button>
+                    </>
+                )}
+            </div>
 
             {(phase === 'racing' || phase === 'over') && match && (
                 <>
                     <p>You vs {match.opponent.username}</p>
-                    {/* key: a new match = a brand new Phaser game */}
                     <Game
                         key={match.id}
                         playerId={playerId}
@@ -94,10 +103,17 @@ export default function OnlineLobby({ playerId, onResultSaved, onExit }: OnlineL
                 </>
             )}
 
-            {phase === 'over' && <button onClick={search}>Play again</button>}
-
-            {/* Leaving during a race closes the socket: the server counts it as a forfeit */}
-            <button onClick={onExit}>{phase === 'racing' ? 'Forfeit and leave' : 'Back'}</button>
+            <div className="online-lobby-actions">
+                {phase === 'over' && (
+                    <button className="mode-button" type="button" onClick={search}>
+                        <i className="fa-solid fa-rotate-right"></i>
+                        <span>Play again</span>
+                    </button>
+                )}
+                <button className="back-button" type="button" onClick={onExit}>
+                    {phase === 'racing' ? 'Forfeit and leave' : 'Back'}
+                </button>
+            </div>
         </div>
     );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiFetch } from '../api';
+import { isChatMessage, type ChatMessage } from './ChatMessage';
 import type { PlayerSession } from './PlayerSession';
 import './FriendsPage.css';
 
@@ -17,14 +18,6 @@ interface PlayerResult {
   username: string;
   level: number;
   avatar_path: string;
-}
-
-interface ChatMessage {
-  id: string | number;
-  sender_id: number;
-  recipient_id: number;
-  body: string;
-  sent_at: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -49,15 +42,6 @@ function isPlayerResult(value: unknown): value is PlayerResult {
     && typeof value.avatar_path === 'string';
 }
 
-function isChatMessage(value: unknown): value is ChatMessage {
-  return isRecord(value)
-    && (typeof value.id === 'string' || typeof value.id === 'number')
-    && typeof value.sender_id === 'number'
-    && typeof value.recipient_id === 'number'
-    && typeof value.body === 'string'
-    && typeof value.sent_at === 'string';
-}
-
 async function getErrorMessage(response: Response, fallback: string): Promise<string> {
   try {
     const body: unknown = await response.json();
@@ -68,7 +52,23 @@ async function getErrorMessage(response: Response, fallback: string): Promise<st
   return fallback;
 }
 
-function FriendsPage({ player }: { player: PlayerSession }) {
+interface FriendsPageProps {
+  player: PlayerSession;
+  incomingMessage: ChatMessage | null;
+  unreadCounts: ReadonlyMap<number, number>;
+  onMarkConversationRead: (senderId: number) => void;
+  friendRequestRefreshKey: number;
+  onFriendRequestHandled: () => void;
+}
+
+function FriendsPage({
+  player,
+  incomingMessage,
+  unreadCounts,
+  onMarkConversationRead,
+  friendRequestRefreshKey,
+  onFriendRequestHandled,
+}: FriendsPageProps) {
   const [friends, setFriends] = useState<Friend[]>([]);
   const [isLoadingFriends, setIsLoadingFriends] = useState(true);
   const [searchText, setSearchText] = useState('');
@@ -113,35 +113,11 @@ function FriendsPage({ player }: { player: PlayerSession }) {
 
     void loadFriends();
     return () => controller.abort();
-  }, [player.id, friendRefreshKey]);
+  }, [player.id, friendRefreshKey, friendRequestRefreshKey]);
 
   useEffect(() => {
     selectedFriendRef.current = selectedFriend;
   }, [selectedFriend]);
-
-  useEffect(() => {
-    const events = new EventSource('/api/chat/events');
-    events.onmessage = (event) => {
-      let payload: unknown;
-      try {
-        payload = JSON.parse(event.data);
-      } catch {
-        setError('Received an unreadable chat update.');
-        return;
-      }
-      if (!isChatMessage(payload)) return;
-      const selected = selectedFriendRef.current;
-      if (selected && payload.sender_id === selected.id && payload.recipient_id === player.id) {
-        setMessages((current) => current.some((message) => String(message.id) === String(payload.id))
-          ? current
-          : [...current, payload]);
-      }
-    };
-    return () => {
-      events.onmessage = null;
-      events.close();
-    };
-  }, [player.id]);
 
   const selectedFriendId = selectedFriend?.id;
   useEffect(() => {
@@ -180,6 +156,21 @@ function FriendsPage({ player }: { player: PlayerSession }) {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  useEffect(() => {
+    if (!incomingMessage || incomingMessage.recipient_id !== player.id) return;
+    const selected = selectedFriendRef.current;
+    if (!selected || incomingMessage.sender_id !== selected.id) return;
+
+    setMessages((current) => current.some((message) => String(message.id) === String(incomingMessage.id))
+      ? current
+      : [...current, incomingMessage]);
+    onMarkConversationRead(incomingMessage.sender_id);
+  }, [incomingMessage, onMarkConversationRead, player.id]);
+
+  useEffect(() => {
+    if (selectedFriend) onMarkConversationRead(selectedFriend.id);
+  }, [onMarkConversationRead, selectedFriend]);
 
   async function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -244,6 +235,11 @@ function FriendsPage({ player }: { player: PlayerSession }) {
         selectedFriendRef.current = null;
         setSelectedFriend(null);
         setMessages([]);
+      }
+      if (friends.some((friend) =>
+        friend.id === friendId && friend.invite_status === 'pending' && !friend.sent_by_me
+      )) {
+        onFriendRequestHandled();
       }
       setFriendRefreshKey((key) => key + 1);
       setNotice(action === 'accept' ? 'Friend request accepted.' : 'Friend removed.');
@@ -349,6 +345,14 @@ function FriendsPage({ player }: { player: PlayerSession }) {
                   }}
                 >
                   {friend.username}
+                  {(unreadCounts.get(friend.id) ?? 0) > 0 && (
+                    <span
+                      className="friend-unread-count"
+                      aria-label={`${unreadCounts.get(friend.id)} unread messages`}
+                    >
+                      {unreadCounts.get(friend.id)}
+                    </span>
+                  )}
                 </button>
                 <button
                   type="button"

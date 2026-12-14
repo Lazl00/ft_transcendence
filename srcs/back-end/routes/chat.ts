@@ -1,5 +1,10 @@
 import { FastifyPluginAsync } from "fastify";
 import { chatParamsSchema, sendMessageSchema } from "../schemas/social";
+import {
+    addSocialEventListener,
+    publishSocialEvent,
+    removeSocialEventListener,
+} from "../social-events";
 
 interface ChatMessage {
     id: string;
@@ -7,18 +12,6 @@ interface ChatMessage {
     recipient_id: number;
     body: string;
     sent_at: Date;
-}
-
-const listeners = new Map<number, Set<import("node:http").ServerResponse>>();
-
-function publishMessage(playerId: number, message: ChatMessage) {
-    const connections = listeners.get(playerId);
-    if (!connections) return;
-
-    const event = `event: message\ndata: ${JSON.stringify(message)}\n\n`;
-    for (const connection of connections) {
-        if (!connection.write(event)) connection.destroy();
-    }
 }
 
 const chatRoutes: FastifyPluginAsync = async (app) => {
@@ -36,12 +29,7 @@ const chatRoutes: FastifyPluginAsync = async (app) => {
         });
         connection.write(': connected\n\n');
 
-        let playerConnections = listeners.get(playerId);
-        if (!playerConnections) {
-            playerConnections = new Set();
-            listeners.set(playerId, playerConnections);
-        }
-        playerConnections.add(connection);
+        addSocialEventListener(playerId, connection);
 
         const heartbeat = setInterval(() => {
             if (!connection.destroyed && !connection.write(': keep-alive\n\n')) connection.destroy();
@@ -49,8 +37,7 @@ const chatRoutes: FastifyPluginAsync = async (app) => {
 
         connection.on('close', () => {
             clearInterval(heartbeat);
-            playerConnections?.delete(connection);
-            if (playerConnections?.size === 0) listeners.delete(playerId);
+            removeSocialEventListener(playerId, connection);
         });
     });
 
@@ -106,7 +93,7 @@ const chatRoutes: FastifyPluginAsync = async (app) => {
             if (!message)
                 return reply.code(403).send({ statusCode: 403, error: 'Forbidden', message: 'Chat is available to accepted friends only' });
 
-            publishMessage(friendId, message);
+            publishSocialEvent(friendId, message);
             return reply.code(201).send(message);
         }
     );

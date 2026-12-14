@@ -9,6 +9,7 @@ interface HomeScreenProps {
   screen: Screen;
   player: PlayerSession;
   balanceRefreshKey: number;
+  unreadMessageCount: number;
   onLogout: () => void;
 }
 
@@ -27,7 +28,14 @@ function isPlayerBalance(value: unknown): value is PlayerBalance {
     && typeof value.money === 'number';
 }
 
-function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKey }: HomeScreenProps) {
+function MainMenuPage({
+  onSelectView,
+  screen,
+  player,
+  onLogout,
+  balanceRefreshKey,
+  unreadMessageCount,
+}: HomeScreenProps) {
   const [coinCount, setCoinCount] = useState<number | null>(null);
   const [isLoadingCoins, setIsLoadingCoins] = useState(true);
   const [experience, setExperience] = useState<number | null>(null);
@@ -78,15 +86,22 @@ function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKe
     <div className="home">
       <div className="home-menu">
         <div className="menu-side menu-left">
-          <button
-            className="menu-button nav-button"
-            type="button"
-            aria-label="Friends and chat"
-            title="Friends and chat"
-            onClick={() => onSelectView('friends')}
-          >
-            <i className="fa-solid fa-user-group"></i>
-          </button>
+          <span className="nav-button-wrapper">
+            <button
+              className="menu-button nav-button"
+              type="button"
+              aria-label="Friends and chat"
+              title="Friends and chat"
+              onClick={() => onSelectView('friends')}
+            >
+              <i className="fa-solid fa-user-group"></i>
+            </button>
+            {unreadMessageCount > 0 && (
+              <span className="nav-unread-count" aria-label={`${unreadMessageCount} unread notifications`}>
+                {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
+              </span>
+            )}
+          </span>
           <button className="menu-button nav-button" onClick={() => onSelectView('stats')}><i className="fa-solid fa-list"></i></button>
           <button className="menu-button nav-button" onClick={() => onSelectView('replay')}><i className="fa-solid fa-arrow-rotate-left"></i></button>
           <button className="menu-button nav-button" onClick={() => onSelectView('achievement')}><i className="fa-solid fa-trophy"></i></button>

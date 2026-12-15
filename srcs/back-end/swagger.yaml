@@ -408,7 +408,7 @@ paths:
       description: >
         Only the logged-in player can change their own skin (other ids get 403).
         The item must be in the player's inventory and be a SKIN.
-        The game loads the sprites from public/player/<skin>/.
+        The skin's sprite folder has the same name as the skin: the game loads public/player/<skin_name>/.
       operationId: equipPlayerSkin
       parameters:
         - $ref: '#/components/parameters/IdPath'
@@ -420,24 +420,14 @@ paths:
               $ref: '#/components/schemas/EquipSkin'
       responses:
         '200':
-          description: The player with its new equipped skin
+          description: The player id and the name of the skin now equipped
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Player'
+                $ref: '#/components/schemas/EquippedSkin'
               example:
                 id: 1
-                username: Alice
-                level: 7
-                xp: 1200
-                money: 1532
-                wins: 12
-                losses: 8
-                winrate: 0.6
-                avatar_path: /avatars/defaults/default1.png
-                equipped_skin_id: 3
                 skin_name: Azur
-                skin: bleu
         '400':
           description: Invalid body, or the item is not a skin
           content:
@@ -1215,18 +1205,10 @@ components:
           maxLength: 255
           description: URL of the avatar image, served by the back-end (e.g. http://localhost:3000/avatars/defaults/default1.png)
           example: /avatars/defaults/default1.png
-        equipped_skin_id:
-          type: [integer, 'null']
-          description: Shop item id of the equipped skin, null when the default skin is used. Only returned by PUT /api/players/{id}/skin
-          example: 3
         skin_name:
           type: [string, 'null']
-          description: Shop name of the equipped skin. Only returned by PUT /api/players/{id}/skin
+          description: Name of the equipped skin, also its sprite folder (public/player/<skin_name>/); null when the default skin (Rose) is used. Only returned by GET /api/players/{id}
           example: Azur
-        skin:
-          type: [string, 'null']
-          description: Folder of the equipped skin's sprites (public/player/<skin>/). Only returned by PUT /api/players/{id}/skin
-          example: bleu
 
     Credentials:
       type: object
@@ -1321,6 +1303,13 @@ components:
       additionalProperties: false
       properties:
         itemID: { type: integer, minimum: 1, maximum: 2147483647, description: Shop item id of a skin the player owns, example: 3 }
+
+    EquippedSkin:
+      type: object
+      required: [id, skin_name]
+      properties:
+        id:        { type: integer, description: Player id, example: 1 }
+        skin_name: { type: string, description: Name of the equipped skin, also its sprite folder (public/player/<skin_name>/), example: Azur }
 
     Purchase:
       type: object

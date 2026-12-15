@@ -36,6 +36,8 @@ function InventoryPage({ player }: InventoryPageProps) {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [equippingItemId, setEquippingItemId] = useState<number | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -67,11 +69,34 @@ function InventoryPage({ player }: InventoryPageProps) {
     return () => controller.abort();
   }, [player.id]);
 
+  async function handleEquipSkin(item: InventoryItem) {
+    setError(null);
+    setNotice(null);
+    setEquippingItemId(item.id);
+
+    try {
+      const response = await apiFetch(`/api/players/${player.id}/skin`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ itemID: item.id }),
+      });
+      if (!response.ok) {
+        throw new Error(`Could not equip skin (HTTP ${response.status}).`);
+      }
+      setNotice(`${item.name} equipped.`);
+    } catch (equipError) {
+      setError(equipError instanceof Error ? equipError.message : 'Could not equip skin.');
+    } finally {
+      setEquippingItemId(null);
+    }
+  }
+
   return (
     <section className="inventory-page" aria-labelledby="inventory-title">
       <h1 id="inventory-title">Inventory</h1>
       {isLoading && <p role="status">Loading inventory...</p>}
       {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
       {!isLoading && !error && items.length === 0 && <p>Your inventory is empty.</p>}
       {!isLoading && !error && items.length > 0 && (
         <div className="inventory-list">
@@ -84,6 +109,16 @@ function InventoryPage({ player }: InventoryPageProps) {
                 <h2 className="inventory-card__name">{item.name}</h2>
                 <span className="inventory-card__type">{item.type}</span>
                 <span className="inventory-card__owned">Owned</span>
+                {item.type === 'SKIN' && (
+                  <button
+                    className="inventory-card__equip"
+                    type="button"
+                    disabled={equippingItemId !== null}
+                    onClick={() => void handleEquipSkin(item)}
+                  >
+                    {equippingItemId === item.id ? 'Equipping...' : 'Equip'}
+                  </button>
+                )}
               </div>
             </article>
           ))}

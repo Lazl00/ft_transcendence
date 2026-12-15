@@ -7,9 +7,34 @@ import { updatePlayerProfileSchema } from "../schemas/players";
 import { UPLOAD_DIR, UPLOAD_URL_PREFIX } from "../plugins/uploads";
 import { isSelf } from "../plugins/auth";
 import { detectImageExt } from "../utils/image";
+import { friendActionSchema, friendRequestSchema, playerSearchSchema } from "../schemas/social";
+import { publishSocialEvent } from "../social-events";
 
 // Players profiles, avatar and friendlist
 const playersRoutes: FastifyPluginAsync = async (app) => {
+    // Find players by username to send friend requests to
+    app.get<{ Querystring: { q: string } }>('/players/search', { schema: playerSearchSchema }, async (req, reply) => {
+        const query = req.query.q.trim();
+        if (!query)
+            return reply.code(400).send({ statusCode: 400, error: 'Bad Request', message: 'Search query cannot be empty' });
+        const escapedQuery = query.replace(/[\\%_]/g, '\\$&');
+        const { rows } = await app.pg.query(
+            `SELECT p.id, p.username, p.level, p.avatar_path
+             FROM players p
+             WHERE p.id <> $1
+               AND p.username ILIKE $2 ESCAPE '\\'
+               AND NOT EXISTS (
+                   SELECT 1 FROM friendlist f
+                   WHERE (f.player1 = $1 AND f.player2 = p.id)
+                      OR (f.player1 = p.id AND f.player2 = $1)
+               )
+             ORDER BY p.username
+             LIMIT 20`,
+            [req.playerId, `%${escapedQuery}%`]
+        );
+        return rows;
+    });
+
     // GET all players profiles
     app.get('/players', async (req, reply) => {
         const { rows } = await app.pg.query(
@@ -146,6 +171,7 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
 
     // GET user friendlist (Friends, invite sent, invite received)
     app.get<{ Params: { id: number } }>('/players/:id/friends', { schema: playerParamsSchema }, async (req, reply) => {
+        if (!isSelf(req, reply, req.params.id)) return reply;
 
         const player = await app.pg.query('SELECT 1 FROM players WHERE id = $1', [req.params.id]);
         if (player.rows.length === 0) {
@@ -161,6 +187,67 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
 
         return (rows);
     });
+
+    // POST send a friend request
+    app.post<{ Params: { id: number }, Body: { friendId: number } }>(
+        '/players/:id/friends', { schema: friendRequestSchema }, async (req, reply) => {
+            if (!isSelf(req, reply, req.params.id)) return reply;
+            const friendId = req.body.friendId;
+            if (friendId === req.params.id)
+                return reply.code(400).send({ statusCode: 400, error: 'Bad Request', message: 'You cannot add yourself as a friend' });
+
+            const { rows: [friend] } = await app.pg.query('SELECT 1 FROM players WHERE id = $1', [friendId]);
+            if (!friend)
+                return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Player not found' });
+
+            const { rows } = await app.pg.query(
+                `INSERT INTO friendlist (player1, player2) VALUES ($1, $2)
+                 ON CONFLICT DO NOTHING
+                 RETURNING player1, player2, invite_status`,
+                [req.params.id, friendId]
+            );
+            if (rows.length === 0)
+                return reply.code(409).send({ statusCode: 409, error: 'Conflict', message: 'A friend request or friendship already exists' });
+            publishSocialEvent(friendId, {
+                type: 'friend_request',
+                sender_id: req.params.id,
+                recipient_id: friendId,
+            });
+            return reply.code(201).send({ status: 'pending' });
+        }
+    );
+
+    // PATCH accept an incoming friend request
+    app.patch<{ Params: { id: number, friendId: number } }>(
+        '/players/:id/friends/:friendId', { schema: friendActionSchema }, async (req, reply) => {
+            if (!isSelf(req, reply, req.params.id)) return reply;
+            const { rows } = await app.pg.query(
+                `UPDATE friendlist SET invite_status = 'accepted'
+                 WHERE player1 = $1 AND player2 = $2 AND invite_status = 'pending'
+                 RETURNING player1, player2, invite_status`,
+                [req.params.friendId, req.params.id]
+            );
+            if (rows.length === 0)
+                return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Incoming friend request not found' });
+            return rows[0];
+        }
+    );
+
+    // DELETE decline a pending request or remove an accepted friend
+    app.delete<{ Params: { id: number, friendId: number } }>(
+        '/players/:id/friends/:friendId', { schema: friendActionSchema }, async (req, reply) => {
+            if (!isSelf(req, reply, req.params.id)) return reply;
+            const { rowCount } = await app.pg.query(
+                `DELETE FROM friendlist
+                 WHERE (player1 = $1 AND player2 = $2)
+                    OR (player1 = $2 AND player2 = $1)`,
+                [req.params.id, req.params.friendId]
+            );
+            if (!rowCount)
+                return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Friend request or friendship not found' });
+            return reply.code(204).send();
+        }
+    );
 };
 
 export default playersRoutes;

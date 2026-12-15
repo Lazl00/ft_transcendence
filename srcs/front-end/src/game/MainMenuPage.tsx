@@ -152,14 +152,13 @@ function MainMenuPage({
           <img className="coin-icon" src="/imgs/money/money.png" alt="Pokipo Logo" />
           <button className="menu-button nav-button" onClick={() => onSelectView('shop')}><i className="fa-solid fa-cart-shopping"></i></button>
         </div>
+        {coinError && <p role="alert">{coinError}</p>}
+        {experienceError && <p role="alert">{experienceError}</p>}
+        {screen === 'menu' && (
+          <button className="menu-button play-button" onClick={() => onSelectView('game-mode')}><i className="fa-solid fa-play"></i></button>
+        )}
       </div>
-      {coinError && <p role="alert">{coinError}</p>}
-      {experienceError && <p role="alert">{experienceError}</p>}
-      {screen === 'menu' && (
-        <button className="menu-button play-button" onClick={() => onSelectView('game-mode')}><i className="fa-solid fa-play"></i></button>
-      )}
-    </div>
-  );
-};
+    );
+  };
 
   export default MainMenuPage;

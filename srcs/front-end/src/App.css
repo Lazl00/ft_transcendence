@@ -1,5 +1,4 @@
 main {
-    /* position: fixed; */
     inset: 0;
     display: flex;
     flex-direction: column;
@@ -11,4 +10,11 @@ main {
 .game-container {
     width: 800px;
     height: 500px;
+}
+
+.game-container canvas {
+    display: block;
+    width: 800px;
+    height: 500px;
+    image-rendering: pixelated;
 }

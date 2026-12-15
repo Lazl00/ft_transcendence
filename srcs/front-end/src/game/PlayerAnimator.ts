@@ -156,7 +156,7 @@ export default class PlayerAnimator
  
         this.sprite = scene.add.sprite(target.x, target.y, texKey(this.skin, 'idle', this.variants[0]))
             .setOrigin(0.5, 1)
-            .setScale(1.5);
+            .setScale(2);
  
         if (ghost)
         {

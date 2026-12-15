@@ -9,6 +9,7 @@ CREATE TABLE players (
     losses INT NOT NULL DEFAULT 0 CHECK (losses >= 0),
     winrate DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (winrate BETWEEN 0 AND 1), -- wins / (wins + losses)
     avatar_path VARCHAR(255) NOT NULL DEFAULT '/avatars/defaults/default1.png'
+    equipped_skin_id INT REFERENCES shop_items(id) ON DELETE SET NULL,  -- NULL = default skin (rose)
 );
 
 -- Login credentials, kept out of the players table so profile queries can never return them

@@ -401,6 +401,68 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/players/{id}/skin:
+    put:
+      tags: [Players]
+      summary: Equip a skin from the player's inventory
+      description: >
+        Only the logged-in player can change their own skin (other ids get 403).
+        The item must be in the player's inventory and be a SKIN.
+        The game loads the sprites from public/player/<skin>/.
+      operationId: equipPlayerSkin
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipSkin'
+      responses:
+        '200':
+          description: The player with its new equipped skin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+              example:
+                id: 1
+                username: Alice
+                level: 7
+                xp: 1200
+                money: 1532
+                wins: 12
+                losses: 8
+                winrate: 0.6
+                avatar_path: /avatars/defaults/default1.png
+                equipped_skin_id: 3
+                skin_name: Azur
+                skin: bleu
+        '400':
+          description: Invalid body, or the item is not a skin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 400
+                error: Bad Request
+                message: Item is not a skin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The item is not in the player's inventory, or the player doesn't exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 404
+                error: Not Found
+                message: Item not in inventory
+
   /api/players/{id}/inventory:
     get:
       tags: [Players]
@@ -1153,6 +1215,18 @@ components:
           maxLength: 255
           description: URL of the avatar image, served by the back-end (e.g. http://localhost:3000/avatars/defaults/default1.png)
           example: /avatars/defaults/default1.png
+        equipped_skin_id:
+          type: [integer, 'null']
+          description: Shop item id of the equipped skin, null when the default skin is used. Only returned by PUT /api/players/{id}/skin
+          example: 3
+        skin_name:
+          type: [string, 'null']
+          description: Shop name of the equipped skin. Only returned by PUT /api/players/{id}/skin
+          example: Azur
+        skin:
+          type: [string, 'null']
+          description: Folder of the equipped skin's sprites (public/player/<skin>/). Only returned by PUT /api/players/{id}/skin
+          example: bleu
 
     Credentials:
       type: object
@@ -1240,6 +1314,13 @@ components:
       additionalProperties: false
       properties:
         itemID: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
+
+    EquipSkin:
+      type: object
+      required: [itemID]
+      additionalProperties: false
+      properties:
+        itemID: { type: integer, minimum: 1, maximum: 2147483647, description: Shop item id of a skin the player owns, example: 3 }
 
     Purchase:
       type: object

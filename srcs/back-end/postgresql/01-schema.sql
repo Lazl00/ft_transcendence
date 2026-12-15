@@ -8,8 +8,8 @@ CREATE TABLE players (
     wins INT NOT NULL DEFAULT 0 CHECK (wins >= 0),
     losses INT NOT NULL DEFAULT 0 CHECK (losses >= 0),
     winrate DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (winrate BETWEEN 0 AND 1), -- wins / (wins + losses)
-    avatar_path VARCHAR(255) NOT NULL DEFAULT '/avatars/defaults/default1.png'
-    equipped_skin_id INT REFERENCES shop_items(id) ON DELETE SET NULL,  -- NULL = default skin (rose)
+    avatar_path VARCHAR(255) NOT NULL DEFAULT '/avatars/defaults/default1.png',
+    equipped_skin_id INT  -- NULL = default skin (rose); foreign key added after shop_items is created
 );
 
 -- Login credentials, kept out of the players table so profile queries can never return them
@@ -78,6 +78,10 @@ CREATE TABLE shop_items (
     price INT NOT NULL CHECK (price >= 0),
     asset_path VARCHAR(255) NOT NULL
 );
+
+-- players is created before shop_items, so its link to the equipped skin is added here
+-- Deleting the item from the shop puts the player back on the default skin
+ALTER TABLE players ADD FOREIGN KEY (equipped_skin_id) REFERENCES shop_items(id) ON DELETE SET NULL;
 
 -- Ownership: which player owns which item (many-to-many)
 -- The PK (player_id, item_id) prevents buying the same item twice

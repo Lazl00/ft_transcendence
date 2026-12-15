@@ -12,9 +12,9 @@ h1 {
 
 .achievements-list {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
-    width: min(100%, 1200px);
+    width: min(100%, 900px);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -43,12 +43,6 @@ h1 {
 .achievement-unlocked {
     color: #7ee787;
     border-color: #7ee787;
-}
-
-@media (max-width: 900px) {
-    .achievements-list {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
 }
 
 @media (max-width: 560px) {

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { apiFetch } from '../api';
 import { tileTextures } from './tileTextures';
+import spikeImage from '../assets/tiles/spike.png';
 import { getVariant, pickTexture } from './tileVariants';
 import { map_gen } from './map_gen/map_gen.js';
 import { keepRunningWhenHidden } from './online/keepRunning';
@@ -343,6 +344,8 @@ export default class GameScene extends Phaser.Scene
  
     preload()
     {
+        this.load.image('background', '/imgs/background.png');
+        this.load.image('spike', spikeImage);
         this.load.image('konami', 'terces.png');
         this.load.audio('konamiSound', 'terces.wav');
         PlayerAnimator.preload(this);
@@ -365,7 +368,14 @@ export default class GameScene extends Phaser.Scene
  
         this.physics.world.setBounds(0, 0, worldWidth, worldHeight);
         this.physics.world.TILE_BIAS = 32;
-        this.cameras.main.setBackgroundColor('#171923');
+        this.add.image(
+            worldWidth / 2,
+            worldHeight / 2,
+            'background'
+        )
+
+        .setDisplaySize(worldWidth, worldHeight)
+        .setDepth(-10);
  
         this.oneWayPlatforms = this.physics.add.staticGroup();   // avant buildLevel
         this.hazards = [];
@@ -433,11 +443,22 @@ export default class GameScene extends Phaser.Scene
             });
         }
  
-        // Caméra : suit le joueur sur les 2 axes (la map est plus haute que l'écran)
-        // AJUSTABLE : 0.08 = fluidité du suivi (1 = rigide, plus petit = plus de retard)
+        // Camera
         this.cameras.main.setBounds(0, 0, worldWidth, worldHeight);
+
+        // Dézoom
+        this.cameras.main.setZoom(0.85);
+
+        // Position initiale
         this.cameras.main.centerOn(this.startX, this.startY);
-        this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+
+        // Suivi plus fluide et plus lent
+        this.cameras.main.startFollow(
+            this.player,
+            true,
+            0.035,
+            0.035
+        );
  
         this.createTimerText();
         this.setupControls();
@@ -964,7 +985,7 @@ export default class GameScene extends Phaser.Scene
  
                 if (key)
                 {
-                    this.add.image(x, y, key).setDisplaySize(TILE, TILE);
+                    this.add.image(x, y, key).setDisplaySize(TILE + 2, TILE + 2);
                 }
                 else
                 {
@@ -1051,11 +1072,7 @@ export default class GameScene extends Phaser.Scene
     {
         const rows = map.length;
         const cols = map[0].length;
- 
-        // Dessin : 2 dents par cellule (AJUSTABLE : à remplacer par un sprite)
-        const spikes = this.add.graphics();
-        spikes.fillStyle(0xff5555, 1);
- 
+
         for (let r = 0; r < rows; r++)
         {
             for (let c = 0; c < cols; c++)
@@ -1064,30 +1081,22 @@ export default class GameScene extends Phaser.Scene
                 {
                     continue;
                 }
- 
-                const left = cellLeft(c);
-                const top = cellTop(r, rows);
-                const half = TILE / 2;
- 
-                for (let k = 0; k < 2; k++)
-                {
-                    spikes.fillTriangle(
-                        left + k * half, top + TILE,
-                        left + (k + 1) * half, top + TILE,
-                        left + k * half + half / 2, top + 4
-                    );
-                }
+
+                const x = cellLeft(c) + TILE / 2;
+                const y = cellTop(r, rows) + TILE / 2;
+
+                this.add.image(x, y, 'spike')
+                    .setDisplaySize(TILE + 20, TILE + 20);
             }
         }
- 
-        // Hitboxes : un peu plus petites que le dessin
+
         for (const rect of mergeCells(map, (cell) => cell === 'P'))
         {
             const w = rect.width * TILE - SPIKE_INSET * 2;
             const h = rect.height * TILE - SPIKE_TIP_MARGIN;
             const x = cellLeft(rect.col) + SPIKE_INSET;
             const y = (rows - rect.row - rect.height) * TILE + SPIKE_TIP_MARGIN;
- 
+
             const zone = this.add.zone(x + w / 2, y + h / 2, w, h);
             this.physics.add.existing(zone, true);
             this.hazards.push(zone);

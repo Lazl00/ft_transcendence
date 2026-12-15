@@ -3,7 +3,7 @@ import { writeFile, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { playerParamsSchema } from "../schemas/common";
-import { updatePlayerProfileSchema } from "../schemas/players";
+import { updatePlayerProfileSchema, equipSkinSchema } from "../schemas/players";
 import { UPLOAD_DIR, UPLOAD_URL_PREFIX } from "../plugins/uploads";
 import { isSelf } from "../plugins/auth";
 import { detectImageExt } from "../utils/image";
@@ -248,6 +248,34 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
             return reply.code(204).send();
         }
     );
+
+    // PUT equip a skin from the player's inventory
+    // The item must be owned by the player and be a SKIN
+    app.put<{ Params: { id: number }, Body: { itemID: number } }>(
+        '/players/:id/skin', { schema: equipSkinSchema }, async (req, reply) => {
+        if (!isSelf(req, reply, req.params.id)) return reply;
+        const { rows: [item] } = await app.pg.query(
+            `SELECT si.type FROM players_items pi
+             JOIN shop_items si ON si.id = pi.item_id
+             WHERE pi.player_id = $1 AND pi.item_id = $2`,
+            [req.params.id, req.body.itemID]
+        );
+        if (!item)
+            return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Item not in inventory' });
+        if (item.type !== 'SKIN')
+            return reply.code(400).send({ statusCode: 400, error: 'Bad Request', message: 'Item is not a skin' });
+
+        const { rows: [player] } = await app.pg.query(
+            `UPDATE players SET equipped_skin_id = $1 WHERE id = $2
+             RETURNING id, username, level, xp, money, wins, losses, winrate, avatar_path, equipped_skin_id,
+                (SELECT name FROM shop_items WHERE id = $1) AS skin_name,
+                (SELECT split_part(asset_path, '/', 3) FROM shop_items WHERE id = $1) AS skin`,
+            [req.body.itemID, req.params.id]
+        );
+        if (!player)
+            return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Player not found' });
+        return player;
+    });
 };
 
 export default playersRoutes;

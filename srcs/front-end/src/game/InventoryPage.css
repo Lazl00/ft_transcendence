@@ -75,6 +75,25 @@
   font-size: 0.7rem;
 }
 
+.inventory-card__equip {
+  align-self: flex-start;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  background-color: #46e679;
+  color: #182033;
+  cursor: pointer;
+  font: 0.65rem 'Press Start 2P', monospace;
+}
+
+.inventory-card__equip:hover:not(:disabled) {
+  background-color: #7ee787;
+}
+
+.inventory-card__equip:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
 @media (max-width: 640px) {
   .inventory-list {
     grid-template-columns: 1fr;

@@ -154,10 +154,10 @@ function MainMenuPage({
         </div>
         {coinError && <p role="alert">{coinError}</p>}
         {experienceError && <p role="alert">{experienceError}</p>}
-        {screen === 'menu' && (
-          <button className="menu-button play-button" onClick={() => onSelectView('game-mode')}><i className="fa-solid fa-play"></i></button>
-        )}
       </div>
+      {screen === 'menu' && (
+        <button className="menu-button play-button" onClick={() => onSelectView('game-mode')}><i className="fa-solid fa-play"></i></button>
+      )}
     </div>
     );
   };

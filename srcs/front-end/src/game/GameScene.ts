@@ -379,7 +379,7 @@ export default class GameScene extends Phaser.Scene
         body.setCollideWorldBounds(true);
         body.maxVelocity.y = TUNING.maxFallSpeed;
  
-        new PlayerAnimator(this, this.player, () => ({
+        const animator = new PlayerAnimator(this, this.player, () => ({
             onFloor: body.onFloor(),
             velocityX: body.velocity.x,
             velocityY: body.velocity.y,
@@ -390,6 +390,8 @@ export default class GameScene extends Phaser.Scene
             hasDoubleJump: this.has_double_jump,
             hasFinished: this.hasFinished
         }));
+
+        void animator.useSkinOf(this.playerId);
 
         this.dashBar = this.add.graphics().setDepth(900);
  

@@ -18,7 +18,8 @@ const DEFAULT_SKIN = 'rose';
 const safeSkin = (skin?: string) =>
     skin && /^[a-z0-9_-]+$/i.test(skin) ? skin : DEFAULT_SKIN;
 
-const texKey = (skin: string, name: AnimName) => `player-${skin}-${name}`;
+const texKey = (skin: string, name: AnimName, dark = false) =>
+    `player-${skin}${dark ? '-dark' : ''}-${name}`;
 
 // Taille d'une image dans les spritesheets
 const FRAME_WIDTH = 48;
@@ -41,11 +42,6 @@ const ANIMATIONS = {
 type AnimName = keyof typeof ANIMATIONS;
 
 const NAMES = Object.keys(ANIMATIONS) as AnimName[];
-
-// Les placeholders sont blancs, la teinte leur donne leur couleur.
-// Avec tes sprites en couleur, mets NORMAL_TINT à 0xffffff.
-const NORMAL_TINT = 0xffffff;
-const NO_DOUBLE_JUMP_TINT = 0xA8A8A8;
 
 export default class PlayerAnimator
 {
@@ -110,16 +106,60 @@ export default class PlayerAnimator
 
     private createAnims(skin: string)
     {
+        this.makeDarkTextures(skin);
+
+        for (const dark of [false, true])
+        {
+            for (const name of NAMES)
+            {
+                const key = texKey(skin, name, dark);
+                if (!this.scene.anims.exists(key))
+                {
+                    this.scene.anims.create({
+                        key,
+                        frames: this.scene.anims.generateFrameNumbers(key, {}),
+                        ...ANIMATIONS[name]
+                    });
+                }
+            }
+        }
+    }
+
+    // Copie assombrie de chaque spritesheet (la teinte setTint ne marche pas en Canvas)
+    private makeDarkTextures(skin: string)
+    {
+        const textures = this.scene.textures;
+
         for (const name of NAMES)
         {
-            const key = texKey(skin, name);
-            if (!this.scene.anims.exists(key))
+            const darkKey = texKey(skin, name, true);
+            if (textures.exists(darkKey))
             {
-                this.scene.anims.create({
-                    key,
-                    frames: this.scene.anims.generateFrameNumbers(key, {}),
-                    ...ANIMATIONS[name]
-                });
+                continue;
+            }
+
+            const src = textures.get(texKey(skin, name)).getSourceImage() as HTMLImageElement;
+            const canvas = document.createElement('canvas');
+            canvas.width = src.width;
+            canvas.height = src.height;
+
+            const ctx = canvas.getContext('2d')!;
+            ctx.drawImage(src, 0, 0);
+            ctx.globalCompositeOperation = 'source-atop';   // ne colorie que les pixels déjà opaques
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';           // AJUSTABLE : 0 = inchangé, 1 = noir total
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const tex = textures.addCanvas(darkKey, canvas);
+            if (!tex)
+            {
+                continue;
+            }
+
+            // addCanvas crée une seule image : on redécoupe les frames comme dans la spritesheet d'origine
+            const count = Math.floor(src.width / FRAME_WIDTH);
+            for (let i = 0; i < count; i++)
+            {
+                tex.add(i, 0, i * FRAME_WIDTH, 0, FRAME_WIDTH, FRAME_HEIGHT);
             }
         }
     }
@@ -139,9 +179,9 @@ export default class PlayerAnimator
 
         this.sprite.setPosition(this.target.x, this.target.y + this.target.height / 2);
         this.sprite.setFlipX(state.facing < 0);
-        this.sprite.setTint(state.hasDoubleJump ? NORMAL_TINT : NO_DOUBLE_JUMP_TINT);
 
-        this.sprite.play(texKey(this.skin, this.pickAnimation(state)), true);
+        const dark = !state.hasDoubleJump;
+        this.sprite.play(texKey(this.skin, this.pickAnimation(state), dark), true);
     }
 
     private pickAnimation(state: PlayerState): AnimName

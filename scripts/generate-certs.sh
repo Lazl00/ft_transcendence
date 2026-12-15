@@ -13,6 +13,11 @@ generate_cert() {
   local name="$1"
   local out_dir="$2"
 
+  if [ -f "$out_dir/${name}.crt" ] && [ -f "$out_dir/${name}.key" ]; then
+    echo "Certificat déjà présent pour $name, rien à faire."
+    return
+  fi
+  
   openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
     -keyout "$out_dir/${name}.key" \
     -out "$out_dir/${name}.crt" \

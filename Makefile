@@ -6,6 +6,9 @@ DB_NAME = database-sql
 
 all: up
 
+certs:
+	@./scripts/generate-certs.sh
+
 up:
 	$(COMPOSE) up -d --build
 

@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import type OnlineClient from './OnlineClient';
 import type { OpponentInfo, PositionUpdate, ServerMessage } from './protocol';
+import PlayerAnimator from '../PlayerAnimator';
+import type { PlayerState } from '../PlayerAnimator';
 
 type EndMessage = Extract<ServerMessage, { type: 'end' }>;
 
@@ -32,6 +34,7 @@ export default class OnlineRace
     // false during the countdown and once the match is over: the scene freezes the player
     canMove = false;
 
+    private readonly ghostAnimator: PlayerAnimator;
     private readonly scene: Phaser.Scene;
     private readonly opts: OnlineRaceOptions;
     private readonly ghost: Phaser.GameObjects.Rectangle;
@@ -53,9 +56,13 @@ export default class OnlineRace
         scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
         scene.events.once(Phaser.Scenes.Events.DESTROY, () => this.destroy());
         // The opponent's ghost: no physics, it never collides with the player (nor blocks them)
-        this.ghost = scene.add.rectangle(opts.startX, opts.startY, opts.width, opts.height, GHOST_COLOR, 0.5)
+        this.ghost = scene.add.rectangle(opts.startX, opts.startY, opts.width, opts.height, GHOST_COLOR, 0)
             .setDepth(5)
             .setVisible(false);
+
+        this.ghostAnimator = new PlayerAnimator(scene, this.ghost, () => this.ghostState(), undefined, true);
+        void this.ghostAnimator.useSkinOf(opts.opponent.id);
+
         this.label = scene.add.text(opts.startX, opts.startY, opts.opponent.username, {
             fontSize: '10px',
             fontFamily: opts.fontFamily,
@@ -107,6 +114,22 @@ export default class OnlineRace
         this.moveGhost(delta);
     }
 
+    private ghostState(): PlayerState
+    {
+        const t = this.target;
+        return {
+            onFloor: t?.onFloor ?? true,
+            velocityX: t?.vx ?? 0,
+            velocityY: t?.vy ?? 0,
+            facing: t?.facing ?? 1,
+            isDashing: t?.dashing ?? false,
+            isFastFalling: false,      // pas dans le protocole
+            isGliding: t?.gliding ?? false,
+            hasDoubleJump: true,       // pas dans le protocole
+            hasFinished: false
+        };
+    }
+
     // The local player crossed the line. The server decides who got there first (its own clock).
     reportFinish()
     {
@@ -117,6 +140,7 @@ export default class OnlineRace
     {
         this.cleanup.forEach((fn) => fn());
         this.cleanup.length = 0;
+        this.ghostAnimator.destroy();
         this.ghost.destroy();
         this.label.destroy();
         this.overlay.forEach((text) => text.destroy());
@@ -173,8 +197,10 @@ export default class OnlineRace
         }
 
         this.ghost.setVisible(true);
-        this.ghost.setFillStyle(this.target.dashing ? 0xffd27f : GHOST_COLOR, 0.5);
-        this.label.setVisible(true).setPosition(this.ghost.x, this.ghost.y - this.opts.height / 2 - 4);
+        this.label.setVisible(true).setPosition(
+            this.ghost.x,
+            this.ghost.y + this.opts.height / 2 - this.ghostAnimator.displayHeight - 4
+        );
     }
 
     /* ---------------------------------------------------------------------- */

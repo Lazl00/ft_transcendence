@@ -45,7 +45,9 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
     // GET single player profile
     app.get<{ Params: { id: number } }>('/players/:id', { schema: playerParamsSchema }, async (req, reply) => {
         const { rows } = await app.pg.query(
-            'SELECT id, username, level, xp, money, wins, losses, winrate, avatar_path FROM players WHERE id = $1',
+            `SELECT id, username, level, xp, money, wins, losses, winrate, avatar_path,
+                (SELECT name FROM shop_items WHERE shop_items.id = players.equipped_skin_id) AS skin_name
+             FROM players WHERE id = $1`,
             [req.params.id]
         );
         if (rows.length === 0) {
@@ -267,9 +269,7 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
 
         const { rows: [player] } = await app.pg.query(
             `UPDATE players SET equipped_skin_id = $1 WHERE id = $2
-             RETURNING id, username, level, xp, money, wins, losses, winrate, avatar_path, equipped_skin_id,
-                (SELECT name FROM shop_items WHERE id = $1) AS skin_name,
-                (SELECT split_part(asset_path, '/', 3) FROM shop_items WHERE id = $1) AS skin`,
+             RETURNING id, (SELECT name FROM shop_items WHERE id = $1) AS skin_name`,
             [req.body.itemID, req.params.id]
         );
         if (!player)

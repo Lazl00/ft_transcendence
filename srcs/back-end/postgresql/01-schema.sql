@@ -9,7 +9,7 @@ CREATE TABLE players (
     losses INT NOT NULL DEFAULT 0 CHECK (losses >= 0),
     winrate DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (winrate BETWEEN 0 AND 1), -- wins / (wins + losses)
     avatar_path VARCHAR(255) NOT NULL DEFAULT '/avatars/defaults/default1.png',
-    equipped_skin_id INT  -- NULL = default skin (rose); foreign key added after shop_items is created
+    equipped_skin_id INT  -- NULL = default skin (Rose); foreign key added after shop_items is created
 );
 
 -- Login credentials, kept out of the players table so profile queries can never return them

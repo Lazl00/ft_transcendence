@@ -7,15 +7,16 @@ INSERT INTO achievements (name, unlock_condition, stat, threshold) VALUES
     ('Grinder', 'Reach level 100', 'level', 100),
     ('Skill issue', 'Loose 50 matches', 'losses', 50);
 
--- Skins: asset_path is the idle sprite sheet, the folder name is the skin id used by the game
+-- Skins: asset_path is the idle sprite sheet; the sprite folder has the same name as the skin,
+-- the game loads public/player/<name>/
 INSERT INTO shop_items (name, type, price, asset_path) VALUES
-    ('Rose', 'SKIN', 0, '/player/rose/idle.png'),
-    ('Saule', 'SKIN', 100, '/player/vert/idle.png'),
-    ('Azur', 'SKIN', 200, '/player/bleu/idle.png'),
-    ('Lilas', 'SKIN', 500, '/player/violet/idle.png'),
-    ('Corail', 'SKIN', 1000, '/player/orange/idle.png'),
-    ('Argent', 'SKIN', 1500, '/player/gris/idle.png'),
-    ('Toxyc', 'SKIN', 1530, '/player/toxyc/idle.png'),
-    ('Sepia', 'SKIN', 1881, '/player/sepia/idle.png'),
-    ('Noir', 'SKIN', 2500, '/player/noir/idle.png'),
-    ('Or Rose', 'SKIN', 10000, '/player/or_rose/idle.png');
+    ('Rose', 'SKIN', 0, '/player/Rose/idle.png'),
+    ('Saule', 'SKIN', 100, '/player/Saule/idle.png'),
+    ('Azur', 'SKIN', 200, '/player/Azur/idle.png'),
+    ('Lilas', 'SKIN', 500, '/player/Lilas/idle.png'),
+    ('Corail', 'SKIN', 1000, '/player/Corail/idle.png'),
+    ('Argent', 'SKIN', 1500, '/player/Argent/idle.png'),
+    ('Toxyc', 'SKIN', 1530, '/player/Toxyc/idle.png'),
+    ('Sepia', 'SKIN', 1881, '/player/Sepia/idle.png'),
+    ('Noir', 'SKIN', 2500, '/player/Noir/idle.png'),
+    ('Or Rose', 'SKIN', 10000, '/player/Or Rose/idle.png');

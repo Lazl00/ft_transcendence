@@ -1,68 +1,63 @@
-import {createRand} from "./rand.js"
-import {path} from "./path.js"
-import {path2} from "./path2.js"
-//import {calc_dist_sqrt, calc_dist_axe} from "./distance.js"
-import {spike} from "./put_spike.js"
-import {spike2} from "./put_spike2.js"
-import type {e, f} from "./struct.js"
-import { type GameMap } from './../ColorGrid.js';
-import { put_roof } from "./put_roof.js"
-//fixed value that necver changes
+import { createRand } from './rand.js';
+import type { GameMap, TileCode } from './../ColorGrid.js';
+import {
+     CHUNK_H, START_CHUNKS, MIDDLE_CHUNKS, END_CHUNKS,
+     type Chunk, find_start
+} from './chunks.js';
 
-export function map_gen(): GameMap
+
+// Nombre de chunks du milieu entre le départ et l'arrivée.
+// AJUSTABLE : largeur totale de la map = (MIDDLE_COUNT + 2) * CHUNK_W + 2 cellules.
+const MIDDLE_COUNT = 4;
+
+//checkAllChunks();   // lève une erreur claire si un chunk est mal écrit
+
+
+
+// Assemble des chunks dessinés à la main, au hasard mais de façon reproductible (même seed = même map).
+// Signature inchangée : map_gen(seed) -> GameMap (ligne 0 = BAS du niveau).
+export function map_gen(seed: number): GameMap
 {
-	let fixed: e = {jsize: 3, height: 30, len: 41,
-		s_height: 7, column: 3
-	};
-	// seed dependant value
+    const rand = createRand(seed);
 
-	let th: f ={seed: 676767,
-		cluster_max: 3, cluster_min: 2, n_way: 1, s_safe: 4,
-		safe_path_1: Array.from({length: fixed.len}, () => -10),
-		safe_path_2: Array.from({length: fixed.len}, () => -10),
-		map: Array.from({length: fixed.height}, () => Array(fixed.len).fill('E'))
-	}
+    const start = START_CHUNKS[Math.floor(rand() * START_CHUNKS.length)];
 
-	const rand = createRand(th.seed);
+	let previous = start;
 
+    // Chunks du milieu : à chaque pas on ne garde que ceux qui permettent encore d'arriver
+    const sequence: Chunk[] = [start];
+    let level = sequence[0].end;
 
-	for (let i = 0; i < fixed.height; i++)
-	{
-		th.map[i][0] = 'W';
-		th.map[i][fixed.len - 1] = 'W';
-	}
+    for (let i = 0; i < MIDDLE_COUNT; i++)
+    {
+		let choice = find_start(MIDDLE_CHUNKS, level)
+		let middle = MIDDLE_CHUNKS[choice[Math.floor(rand() * choice.length)]]
+        while (previous.name === middle.name && choice.length > 1)
+		{
+			middle = MIDDLE_CHUNKS[choice[Math.floor(rand() * choice.length)]];
+		}
 
-	for (let i = 1; i < fixed.len; i++)
-	{
-		th.map[0][i] = 'W';
-		th.map[fixed.height - 1][i] = 'W';
-	}
+        sequence.push(middle);
+        previous = middle;
+        level = middle.end;
+    }
+	const option = find_start(END_CHUNKS, level);
+    if (option.length === 0)
+        throw new Error(`Aucun chunk d'arrivée pour le niveau ${level} (seed ${seed})`);
+    const end = END_CHUNKS[option[Math.floor(rand() * option.length)]];
+    sequence.push(end);
 
-	let sy: number = Math.floor(rand() * 6) + ((fixed.height / 2) - 3);
-	let sx: number = 1;
+    // Assemblage : on écrit de haut en bas (comme les chunks), puis on inverse pour la matrice.
+    const lines: string[] = [];
+    for (let r = 0; r < CHUNK_H; r++)
+    {
+        sequence.forEach((s, i) => {
+            if (!s) console.error('chunk undefined à l\'index', i, 'seed', seed, sequence);
+        });
+        lines.push('W' + sequence.map((s) => s.rows[r]).join('') + 'W');
+    }
 
-	th.map[sy][sx] = 'S';
-
-	let ey: number = path(fixed, th, rand, sy) + 1;
-	path2(fixed, th, rand, sy, ey);
-
-	for (let i = 0; i < fixed.len; i++)
-	{
-		if (th.safe_path_1[i] >= 0)
-			th.map[th.safe_path_1[i]][i] = 'G';
-	}
-
-	for (let i = 0; i < fixed.len; i++)
-	{
-		if (th.safe_path_2[i] >= 0)
-			th.map[th.safe_path_2[i]][i] = 'G';
-	}
-
-	th.map[ey][fixed.len - 2] = 'F';
-
-	spike(fixed, th, rand);
-	spike2(fixed, th, rand);
-	put_roof(fixed, th, rand);
-	return th.map;
+    return lines
+        .map((line) => [...line].map((ch) => (ch === '.' ? 'E' : ch) as TileCode))
+        .reverse() as GameMap;
 }
-

@@ -3,13 +3,26 @@ openapi: 3.1.0
 info:
   title: ft_transcendence API
   version: 1.0.0
-  description: Back-end API for ft_transcendence (Fastify + PostgreSQL).
+  description: |
+    Back-end API for ft_transcendence (Fastify + PostgreSQL).
+
+    **Authentication:** every route needs a logged-in player, except `POST /api/auth/register`
+    and `POST /api/auth/login`. Both set a `sid` session cookie (httpOnly, Secure, SameSite=Strict,
+    path `/api`, valid 7 days) that the browser then sends automatically with every API request.
+    Routes exposing or changing per-player data only accept the logged-in player's own id; other ids get `403`.
 
 servers:
+  - url: https://localhost:8080
+    description: Through nginx (HTTPS, needed for the Secure session cookie)
   - url: http://localhost:3000
-    description: Local (direct to the back-end container)
+    description: Direct to the back-end container (not published by docker compose)
+
+security:
+  - sessionCookie: []
 
 tags:
+  - name: Auth
+    description: Account creation, login and logout
   - name: Players
     description: Player profiles and per-player data
   - name: Shop
@@ -18,8 +31,142 @@ tags:
     description: Achievements
   - name: Matches
     description: Match history
+  - name: Chat
+    description: Friend-only direct messages and live message delivery
 
 paths:
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Create an account and log in
+      description: >
+        Creates the player and their credentials, then starts a session: the response sets the `sid` cookie.
+        The password is stored as an argon2id hash, never in clear.
+        level, xp, money and avatar_path take their database defaults.
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '201':
+          description: The created player, now logged in
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '400':
+          description: Invalid body (missing field, username over 32 characters, password under 8 or over 72 characters)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 400
+                code: FST_ERR_VALIDATION
+                error: Bad Request
+                message: body/password must NOT have fewer than 8 characters
+        '409':
+          description: Username already taken
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 409
+                error: Conflict
+                message: Username already taken
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in with username and password
+      description: >
+        Starts a new session: the response sets the `sid` cookie.
+        A wrong password and an unknown username get the same `401`,
+        so the response doesn't tell which usernames exist.
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          description: The logged-in player
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '400':
+          description: Invalid body (missing field, username over 32 characters, password under 8 or over 72 characters)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 400
+                code: FST_ERR_VALIDATION
+                error: Bad Request
+                message: body must have required property 'password'
+        '401':
+          description: Wrong username or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 401
+                error: Unauthorized
+                message: Invalid username or password
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out
+      description: Deletes the session on the server and clears the `sid` cookie. The old cookie can't be reused.
+      operationId: logout
+      responses:
+        '204':
+          description: Logged out
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Get the logged-in player
+      description: Used by the front-end to restore the session after a page reload.
+      operationId: getCurrentPlayer
+      responses:
+        '200':
+          description: The logged-in player
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/players:
     get:
       tags: [Players]
@@ -34,38 +181,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Player'
-        '500':
-          $ref: '#/components/responses/InternalError'
-    post:
-      tags: [Players]
-      summary: Create a new player
-      description: Only the username is set. level, xp, money and avatar_path take their database defaults.
-      operationId: createPlayer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NewPlayer'
-      responses:
-        '201':
-          description: The created player
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Player'
-        '400':
-          $ref: '#/components/responses/ValidationError'
-        '409':
-          description: Username already taken
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-              example:
-                statusCode: 409
-                error: Conflict
-                message: Username already taken
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -85,6 +202,8 @@ paths:
                 $ref: '#/components/schemas/Player'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '500':
@@ -93,6 +212,7 @@ paths:
       tags: [Players]
       summary: Update a player profile
       description: >
+        Only the logged-in player can edit their own profile (other ids get 403).
         Only the username can be edited for now.
         The avatar can't be changed here, use PUT /api/players/{id}/avatar.
       operationId: updatePlayer
@@ -122,6 +242,10 @@ paths:
                 code: FST_ERR_VALIDATION
                 error: Bad Request
                 message: body must have required property 'username'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '409':
@@ -142,6 +266,7 @@ paths:
       tags: [Players]
       summary: Upload a new player avatar
       description: >
+        Only the logged-in player can change their own avatar (other ids get 403).
         Sends one image file as multipart/form-data (PNG, JPEG or WEBP, 2 MB max).
         The type is checked on the file content, not on its name or Content-Type.
         The server stores it under a generated name, sets avatar_path to its URL
@@ -188,6 +313,10 @@ paths:
                 statusCode: 400
                 error: Bad Request
                 message: No file uploaded
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '406':
@@ -227,6 +356,7 @@ paths:
       tags: [Players]
       summary: Delete the player's custom avatar
       description: >
+        Only the logged-in player can delete their own avatar (other ids get 403).
         Only works when the current avatar is an uploaded one (under /avatars/uploads/).
         The uploaded file is deleted and avatar_path goes back to the default avatar.
         Default avatars can't be deleted.
@@ -252,6 +382,10 @@ paths:
                 avatar_path: /avatars/defaults/default1.png
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '409':
@@ -266,6 +400,58 @@ paths:
                 message: Current avatar is a default avatar and cannot be deleted
         '500':
           $ref: '#/components/responses/InternalError'
+
+  /api/players/{id}/skin:
+    put:
+      tags: [Players]
+      summary: Equip a skin from the player's inventory
+      description: >
+        Only the logged-in player can change their own skin (other ids get 403).
+        The item must be in the player's inventory and be a SKIN.
+        The skin's sprite folder has the same name as the skin: the game loads public/player/<skin_name>/.
+      operationId: equipPlayerSkin
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipSkin'
+      responses:
+        '200':
+          description: The player id and the name of the skin now equipped
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EquippedSkin'
+              example:
+                id: 1
+                skin_name: Azur
+        '400':
+          description: Invalid body, or the item is not a skin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 400
+                error: Bad Request
+                message: Item is not a skin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The item is not in the player's inventory, or the player doesn't exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                statusCode: 404
+                error: Not Found
+                message: Item not in inventory
 
   /api/players/{id}/inventory:
     get:
@@ -286,6 +472,8 @@ paths:
                   $ref: '#/components/schemas/InventoryItem'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '500':
@@ -294,6 +482,7 @@ paths:
       tags: [Players, Shop]
       summary: Buy a shop item for a player
       description: >
+        Only the logged-in player can buy for themselves (other ids get 403).
         Takes the item's price from the player's money and adds the item to their inventory.
         Runs in a single transaction: nothing changes if any step fails.
       operationId: buyItem
@@ -330,6 +519,10 @@ paths:
                     code: FST_ERR_VALIDATION
                     error: Bad Request
                     message: body must have required property 'itemID'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: The player or the item does not exist
           content:
@@ -374,8 +567,212 @@ paths:
                   $ref: '#/components/schemas/Friend'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Players]
+      summary: Send a friend request
+      description: Creates a pending request from the logged-in player to the specified player.
+      operationId: sendFriendRequest
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FriendRequest'
+      responses:
+        '201':
+          description: Friend request sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [pending] }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PlayerNotFound'
+        '409':
+          description: A request or friendship already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/players/{id}/friends/{friendId}:
+    patch:
+      tags: [Players]
+      summary: Accept a friend request
+      description: Accepts a pending request that the other player sent to the logged-in player.
+      operationId: acceptFriendRequest
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/FriendIdPath'
+      responses:
+        '200':
+          description: Accepted friend request
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [player1, player2, invite_status]
+                properties:
+                  player1: { type: integer }
+                  player2: { type: integer }
+                  invite_status: { type: string, enum: [accepted] }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Incoming friend request not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Players]
+      summary: Decline a request or remove a friend
+      operationId: removeFriend
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/FriendIdPath'
+      responses:
+        '204':
+          description: Friend request or friendship removed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Friend request or friendship not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/players/search:
+    get:
+      tags: [Players]
+      summary: Search for players by username
+      description: Returns up to 20 players not already in a friendship or pending request with the logged-in player.
+      operationId: searchPlayers
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+      responses:
+        '200':
+          description: Matching players
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlayerSearchResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/chat/events:
+    get:
+      tags: [Chat]
+      summary: Subscribe to incoming chat messages
+      description: Authenticated server-sent event stream. New messages arrive as `message` events.
+      operationId: subscribeToChatMessages
+      responses:
+        '200':
+          description: Server-sent events stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/chat/{friendId}/messages:
+    get:
+      tags: [Chat]
+      summary: Load chat history
+      description: Returns the latest 100 messages, oldest first. Both players must be accepted friends.
+      operationId: getChatMessages
+      parameters:
+        - $ref: '#/components/parameters/FriendIdPath'
+      responses:
+        '200':
+          description: Chat history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChatMessage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Chat is only available to accepted friends
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Chat]
+      summary: Send a direct message
+      description: Persists and immediately delivers a message to an accepted friend.
+      operationId: sendChatMessage
+      parameters:
+        - $ref: '#/components/parameters/FriendIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewChatMessage'
+      responses:
+        '201':
+          description: Message saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Chat is only available to accepted friends
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -398,6 +795,8 @@ paths:
                   $ref: '#/components/schemas/UnlockedAchievement'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '500':
@@ -422,6 +821,8 @@ paths:
                   $ref: '#/components/schemas/PlayerMatch'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/PlayerNotFound'
         '500':
@@ -441,6 +842,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ShopItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
     post:
@@ -462,6 +865,8 @@ paths:
                 $ref: '#/components/schemas/ShopItem'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '409':
           description: Item name already used
           content:
@@ -489,6 +894,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Achievement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
     post:
@@ -513,6 +920,8 @@ paths:
                 $ref: '#/components/schemas/Achievement'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '409':
           description: Achievement name already used
           content:
@@ -540,6 +949,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Match'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -564,6 +975,8 @@ paths:
                 $ref: '#/components/schemas/Match'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -572,6 +985,8 @@ paths:
       tags: [Matches]
       summary: Close a match and update the players stats
       description: |
+        `players` can only contain the logged-in player (anyone else gets 403):
+        a player only records their own result.
         Runs in a single transaction: either everything is saved or nothing is.
         Only a STARTED match can be closed, so a retried request can't give rewards twice.
         - FINISHED: players are added to the match history and get xp/money rewards
@@ -621,6 +1036,10 @@ paths:
                     code: FST_ERR_VALIDATION
                     error: Bad Request
                     message: body/status must be equal to one of the allowed values
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: No match with this id, or one of the players doesn't exist
           content:
@@ -652,6 +1071,20 @@ paths:
           $ref: '#/components/responses/InternalError'
 
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Session token set by POST /api/auth/register or POST /api/auth/login
+
+  headers:
+    SessionCookie:
+      description: The session cookie. httpOnly, so the page's JavaScript can't read it.
+      schema:
+        type: string
+        example: sid=Q2l0Y3ZtZ1dQd2h1b2x6c2t6c2E; Max-Age=604800; Path=/api; HttpOnly; Secure; SameSite=Strict
+
   parameters:
     IdPath:
       name: id
@@ -667,6 +1100,15 @@ components:
       in: path
       required: true
       description: Match id
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+    FriendIdPath:
+      name: friendId
+      in: path
+      required: true
+      description: Friend's player id
       schema:
         type: integer
         minimum: 1
@@ -695,6 +1137,26 @@ components:
             code: FST_ERR_VALIDATION
             error: Bad Request
             message: body must have required property 'username'
+    Unauthorized:
+      description: Not logged in (no session cookie, or the session expired or was logged out)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            statusCode: 401
+            error: Unauthorized
+            message: Not logged in
+    Forbidden:
+      description: The logged-in player tried to change another player's data
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            statusCode: 403
+            error: Forbidden
+            message: You can only change your own data
     PlayerNotFound:
       description: No player with this id
       content:
@@ -743,13 +1205,18 @@ components:
           maxLength: 255
           description: URL of the avatar image, served by the back-end (e.g. http://localhost:3000/avatars/defaults/default1.png)
           example: /avatars/defaults/default1.png
+        skin_name:
+          type: [string, 'null']
+          description: Name of the equipped skin, also its sprite folder (public/player/<skin_name>/); null when the default skin (Rose) is used. Only returned by GET /api/players/{id}
+          example: Azur
 
-    NewPlayer:
+    Credentials:
       type: object
-      required: [username]
+      required: [username, password]
       additionalProperties: false
       properties:
         username: { type: string, minLength: 1, maxLength: 32, example: Alice }
+        password: { type: string, format: password, minLength: 8, maxLength: 72, example: correct-horse-battery }
 
     UpdatePlayer:
       type: object
@@ -769,6 +1236,39 @@ components:
         avatar_path:   { type: string, maxLength: 255, example: /avatars/defaults/default2.png }
         invite_status: { type: string, enum: [pending, accepted], example: accepted }
         sent_by_me:    { type: boolean, description: True if the requested player sent the invite, example: true }
+
+    FriendRequest:
+      type: object
+      required: [friendId]
+      additionalProperties: false
+      properties:
+        friendId: { type: integer, minimum: 1, maximum: 2147483647, example: 2 }
+
+    PlayerSearchResult:
+      type: object
+      required: [id, username, level, avatar_path]
+      properties:
+        id:          { type: integer, example: 2 }
+        username:    { type: string, maxLength: 32, example: Bob }
+        level:       { type: integer, example: 4 }
+        avatar_path: { type: string, maxLength: 255, example: /avatars/defaults/default2.png }
+
+    NewChatMessage:
+      type: object
+      required: [body]
+      additionalProperties: false
+      properties:
+        body: { type: string, minLength: 1, maxLength: 2000, example: 'Hey, want to play?' }
+
+    ChatMessage:
+      type: object
+      required: [id, sender_id, recipient_id, body, sent_at]
+      properties:
+        id:           { type: string, format: int64, example: '42' }
+        sender_id:    { type: integer, example: 1 }
+        recipient_id: { type: integer, example: 2 }
+        body:         { type: string, maxLength: 2000, example: 'Hey, want to play?' }
+        sent_at:      { type: string, format: date-time, example: '2026-12-14T08:30:00.000Z' }
 
     ShopItem:
       type: object
@@ -796,6 +1296,20 @@ components:
       additionalProperties: false
       properties:
         itemID: { type: integer, minimum: 1, maximum: 2147483647, example: 1 }
+
+    EquipSkin:
+      type: object
+      required: [itemID]
+      additionalProperties: false
+      properties:
+        itemID: { type: integer, minimum: 1, maximum: 2147483647, description: Shop item id of a skin the player owns, example: 3 }
+
+    EquippedSkin:
+      type: object
+      required: [id, skin_name]
+      properties:
+        id:        { type: integer, description: Player id, example: 1 }
+        skin_name: { type: string, description: Name of the equipped skin, also its sprite folder (public/player/<skin_name>/), example: Azur }
 
     Purchase:
       type: object

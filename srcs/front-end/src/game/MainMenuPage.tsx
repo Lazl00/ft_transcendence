@@ -158,6 +158,7 @@ function MainMenuPage({
           <button className="menu-button play-button" onClick={() => onSelectView('game-mode')}><i className="fa-solid fa-play"></i></button>
         )}
       </div>
+    </div>
     );
   };
 

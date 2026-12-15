@@ -2,7 +2,7 @@
 
 services:
   nginx:
-    build: ./srcs/front-end
+    build: ./srcs/monitoring
     container_name: nginx
     restart: unless-stopped
     depends_on:
@@ -55,7 +55,6 @@ services:
     container_name: loki
     profiles:
       - "monitoring"
-    user: "LokiUser"
     ports:
       - "3100:3100"
     volumes:

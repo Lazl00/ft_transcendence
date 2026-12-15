@@ -85,7 +85,7 @@ function FriendsPage({
   const [notice, setNotice] = useState<string | null>(null);
   const [friendRefreshKey, setFriendRefreshKey] = useState(0);
   const selectedFriendRef = useRef<Friend | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatMessagesRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -154,7 +154,10 @@ function FriendsPage({
   }, [player.id, selectedFriendId]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    chatMessagesRef.current?.scrollTo({
+      top: chatMessagesRef.current.scrollHeight,
+      behavior: 'smooth',
+    });
   }, [messages]);
 
   useEffect(() => {
@@ -422,7 +425,7 @@ function FriendsPage({
                 <h3>{selectedFriend.username}</h3>
                 <span>Level {selectedFriend.level}</span>
               </header>
-              <div className="chat-messages" aria-live="polite">
+              <div ref={chatMessagesRef} className="chat-messages" aria-live="polite">
                 {isLoadingMessages && <p className="chat-empty">Loading messages...</p>}
                 {!isLoadingMessages && messages.length === 0 && (
                   <p className="chat-empty">No messages yet. Say hello!</p>
@@ -438,7 +441,6 @@ function FriendsPage({
                     </time>
                   </article>
                 ))}
-                <div ref={messagesEndRef} />
               </div>
               <form className="chat-composer" onSubmit={handleSendMessage}>
                 <label className="visually-hidden" htmlFor="chat-message">Message</label>

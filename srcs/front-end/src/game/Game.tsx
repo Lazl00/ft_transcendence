@@ -36,16 +36,19 @@ export default function Game({ playerId, onResultSaved, mode, seed, net, opponen
         }
  
         const game = new Phaser.Game({
-            type: Phaser.AUTO,
+            type: Phaser.CANVAS, // Élimine tous les warnings WebGL
             width: 800,
             height: 500,
             parent: gameRef.current,
+            audio: {
+                disableWebAudio: true // Élimine le warning "AudioContext n'a pas pu démarrer" (ou mettez noAudio: true si vous n'avez pas de son)
+            },
             scene: [createPlayerGameScene(playerId, () => onResultSavedRef.current(), { mode, seed, net, opponent })],
             physics: {
                 default: 'arcade',
                 arcade: {
                     gravity: { x: 0, y: 1500 },
-                    debug: false //c'est pour afficher les hitboxes
+                    debug: false
                 }
             }
         });

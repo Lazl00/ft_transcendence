@@ -42,6 +42,13 @@ function MainMenuPage({
   const [isLoadingExperience, setIsLoadingExperience] = useState(true);
   const [coinError, setCoinError] = useState<string | null>(null);
   const [experienceError, setExperienceError] = useState<string | null>(null);
+  const [isSmallScreen, setIsSmallScreen] = useState(() => window.innerWidth < 1200);
+
+  useEffect(() => {
+    const handleResize = () => setIsSmallScreen(window.innerWidth < 1200);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
     useEffect(() => {
       const controller = new AbortController();
@@ -124,10 +131,10 @@ function MainMenuPage({
             <i className="fa-solid fa-ranking-star"></i>
           </button>
         </div>
-        {screen !== 'new-game' && (
+        {screen !== 'new-game' && !isSmallScreen && (
           <h1 className="home-title">Pokipo</h1>
         )}
-        {screen === 'new-game' && (
+        {(screen === 'new-game' || isSmallScreen) && (
           <p className="small-title">Pokipo</p>
         )}
         <div className="menu-side menu-right">

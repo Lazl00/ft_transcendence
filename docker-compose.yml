@@ -2,7 +2,9 @@
 
 services:
   nginx:
-    build: ./srcs/front-end
+    build:
+      context: ./srcs
+      dockerfile: monitoring/nginx/Dockerfile 
     container_name: nginx
     restart: unless-stopped
     depends_on:
@@ -55,7 +57,6 @@ services:
     container_name: loki
     profiles:
       - "monitoring"
-    user: "LokiUser"
     ports:
       - "3100:3100"
     volumes:
@@ -70,17 +71,16 @@ services:
     container_name: grafana
     profiles:
       - "monitoring"
-    ports:
-      - "3001:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER}
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD_USER}
     volumes:
       - grafana-data:/var/lib/grafana
+      - ./srcs/monitoring/grafana/certs/grafana.key:/etc/grafana/ssl/grafana.key:ro
+      - ./srcs/monitoring/grafana/certs/grafana.crt:/etc/grafana/ssl/grafana.crt:ro
+      - ./srcs/monitoring/grafana/grafana.ini:/etc/grafana/grafana.ini:ro
     networks:
       - internal-network
-    depends_on:
-      - loki
 
   promtail:
     image: docker.io/grafana/promtail:3.2.0
@@ -104,11 +104,17 @@ services:
     profiles:
       - "monitoring"
     restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.config.file=/etc/prometheus/web.yml
+      - --web.external-url=https://localhost:8080/prometheus/
     volumes:
-      - ./srcs/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
-    ports:
-      - "9090:9090"
+      - ./srcs/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./srcs/monitoring/prometheus/web.yml:/etc/prometheus/web.yml:ro
+      - ./srcs/monitoring/prometheus/certs/prometheus.key:/etc/prometheus/ssl/prometheus.key:ro
+      - ./srcs/monitoring/prometheus/certs/prometheus.crt:/etc/prometheus/ssl/prometheus.crt:ro
     networks:
       - internal-network
        

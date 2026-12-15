@@ -31,6 +31,16 @@ const ONE_WAY_COLOR = 0x8888aa;     // couleur de secours tant qu'il n'y a pas d
 // AJUSTABLE : augmente SPIKE_INSET / SPIKE_TIP_MARGIN pour rendre les piques plus clémentes.
 const SPIKE_INSET = 6;                  // px retirés de chaque côté
 const SPIKE_TIP_MARGIN = TILE * 0.35;   // px retirés en haut (la pointe)
+
+// Barre de recharge du dash, sous le joueur
+const DASH_BAR_WIDTH = 28;
+const DASH_BAR_HEIGHT = 3;
+const DASH_BAR_OFFSET = 6;      // px sous la hitbox
+const DASH_BAR_FLASH = 220;     // ms, durée du flash avant disparition
+const DASH_BAR_COLOR = 0x48a9ff;
+
+// Texture (jamais affichée) du calque de collision
+const SOLID_TEXTURE = 'solid-collision';
  
 // Réglages de gameplay. Tout ce qui "se ressent" se règle ici.
 const TUNING = {
@@ -51,6 +61,7 @@ const TUNING = {
 
     fastFallStartRatio: 0.66,   // part de la hauteur de saut à partir de laquelle le fast fall se débloque
     fastFallAcceleration: 3500,
+    maxFallSpeed: 1400,         // évite de traverser les tiles en chute rapide
  
     // DOIT correspondre à physics.arcade.gravity.y dans la config du Phaser.Game.
     // Sert uniquement à calculer la hauteur max d'un saut pour le fast fall.
@@ -128,7 +139,7 @@ function formatTime(ms: number): string
 type CellRect = { col: number; row: number; width: number; height: number };
  
 // Fusionne les cellules voisines qui passent `test` en un minimum de rectangles.
-// (Un gros corps statique plutôt que plein de petits évite que le joueur accroche aux jointures.)
+// (Sert aux hitboxes des piques.)
 function mergeCells(map: GameMap, test: (cell: string) => boolean): CellRect[]
 {
     const rows = map.length;
@@ -203,7 +214,8 @@ export default class GameScene extends Phaser.Scene
  
     // --- Objets Phaser (créés dans create) ---
     private player!: Phaser.GameObjects.Rectangle;
-    private platforms!: Phaser.Physics.Arcade.StaticGroup;
+    private solidLayer!: Phaser.Tilemaps.TilemapLayer;
+    private dashBar!: Phaser.GameObjects.Graphics;
     private hazards: Phaser.GameObjects.Zone[] = [];
     private oneWayPlatforms!: Phaser.Physics.Arcade.StaticGroup;
     private finishLine?: Phaser.GameObjects.Zone;
@@ -253,6 +265,9 @@ export default class GameScene extends Phaser.Scene
     private dashCooldownTimer!: number;
     private dashTimer!: number;
     private jumpStartY!: number;
+
+    private dashBarVisible!: boolean;
+    private dashBarFlashTimer!: number;
  
     private facingDirection!: number;   // 1 = droite, -1 = gauche
     private dashDirection!: number;
@@ -306,6 +321,9 @@ export default class GameScene extends Phaser.Scene
         this.dashCooldownTimer = 0;
         this.dashTimer = 0;
         this.jumpStartY = 0;
+
+        this.dashBarVisible = false;
+        this.dashBarFlashTimer = 0;
  
         this.dropThroughTimer = 0;
         this.inOneWay = false;
@@ -346,9 +364,9 @@ export default class GameScene extends Phaser.Scene
         const worldHeight = map.length * TILE;
  
         this.physics.world.setBounds(0, 0, worldWidth, worldHeight);
+        this.physics.world.TILE_BIAS = 32;
         this.cameras.main.setBackgroundColor('#171923');
  
-        this.platforms = this.physics.add.staticGroup();
         this.oneWayPlatforms = this.physics.add.staticGroup();   // avant buildLevel
         this.hazards = [];
         this.buildLevel(map);
@@ -359,6 +377,7 @@ export default class GameScene extends Phaser.Scene
  
         const body = this.player.body as Phaser.Physics.Arcade.Body;
         body.setCollideWorldBounds(true);
+        body.maxVelocity.y = TUNING.maxFallSpeed;
  
         new PlayerAnimator(this, this.player, () => ({
             onFloor: body.onFloor(),
@@ -371,9 +390,11 @@ export default class GameScene extends Phaser.Scene
             hasDoubleJump: this.has_double_jump,
             hasFinished: this.hasFinished
         }));
+
+        this.dashBar = this.add.graphics().setDepth(900);
  
         // Collisions
-        this.physics.add.collider(this.player, this.platforms);
+        this.physics.add.collider(this.player, this.solidLayer);
         this.physics.add.collider(
             this.player,
             this.oneWayPlatforms,
@@ -440,6 +461,7 @@ export default class GameScene extends Phaser.Scene
             body.setVelocity(0, 0);
             body.setAcceleration(0, 0);
             body.allowGravity = false;
+            this.dashBar.clear();
             return;
         }
 
@@ -461,6 +483,7 @@ export default class GameScene extends Phaser.Scene
         this.updateJump(body, delta, input);
         this.updateGlide(body, input);
         this.updateFastFall(body, input);
+        this.updateDashBar(body, delta);
     }
  
     /* ---------------------------------------------------------------------- */
@@ -562,11 +585,31 @@ export default class GameScene extends Phaser.Scene
         }
         this.timerText.setText(formatTime(this.elapsedTime));
     }
+
+    // Au sol ? body.onFloor() seul ne suffit pas : pendant un dash la gravité est coupée,
+    // le corps ne pousse plus contre le sol et Arcade le croit en l'air. On regarde donc 1 px sous les pieds.
+    private isOnGround(body: Phaser.Physics.Arcade.Body): boolean
+    {
+        if (body.velocity.y < 0)
+        {
+            return false;
+        }
+        if (body.blocked.down)
+        {
+            return true;
+        }
+
+        const onSolid = this.solidLayer.getTilesWithinWorldXY(
+            body.left + 1, body.bottom + 1, body.width - 2, 1, { isColliding: true }
+        ).length > 0;
+
+        return onSolid || (this.dropThroughTimer <= 0 && this.isStandingOnOneWay(body));
+    }
  
     // Au sol : on recharge double saut + dash aérien, et le coyote time repart de zéro
     private updateGroundState(body: Phaser.Physics.Arcade.Body, delta: number)
     {
-        if (body.onFloor())
+        if (this.isOnGround(body))
         {
             this.has_double_jump = true;
             this.has_air_dash = true;
@@ -665,7 +708,7 @@ export default class GameScene extends Phaser.Scene
             return;
         }
  
-        if (body.onFloor())
+        if (this.isOnGround(body))
         {
             // Dash au sol : limité par le cooldown
             if (this.dashCooldownTimer <= 0)
@@ -688,6 +731,12 @@ export default class GameScene extends Phaser.Scene
         this.isRunning = false;
         this.dashTimer = TUNING.dashDuration;
         this.dashDirection = this.facingDirection;
+
+        if (this.isOnGround(body))
+        {
+            this.dashBarVisible = true;
+            this.dashBarFlashTimer = 0; 
+        }
  
         // Pas de gravité pendant le dash : trajectoire horizontale
         body.allowGravity = false;
@@ -745,7 +794,7 @@ export default class GameScene extends Phaser.Scene
             this.coyoteTimer = 0;
             this.has_double_jump = true;
         }
-        else if (!body.onFloor() && this.has_double_jump)
+        else if (!this.isOnGround(body) && this.has_double_jump)
         {
             // Double saut
             this.applyJump(body);
@@ -764,7 +813,7 @@ export default class GameScene extends Phaser.Scene
     // Glide : touche de saut maintenue en l'air = chute ralentie
     private updateGlide(body: Phaser.Physics.Arcade.Body, input: FrameInput)
     {
-        this.isGliding = !this.isDashing && !body.onFloor() && input.jumpHeld;
+        this.isGliding = !this.isDashing && !this.isOnGround(body) && input.jumpHeld;
  
         if (this.isGliding && body.velocity.y > 0)
         {
@@ -791,8 +840,55 @@ export default class GameScene extends Phaser.Scene
             }
         }
  
-        const fastFalling = this.canFastFall && input.down && !this.isGliding;
+        const fastFalling = this.canFastFall && input.down && !this.isGliding && !this.isOnGround(body);
         body.setAccelerationY(fastFalling ? TUNING.fastFallAcceleration : 0);
+    }
+
+    // Barre sous le joueur : se remplit jusqu'à ce que le dash soit de nouveau disponible,
+    // flashe, puis disparaît.
+    private updateDashBar(body: Phaser.Physics.Arcade.Body, delta: number)
+    {
+        this.dashBar.clear();
+        if (!this.dashBarVisible)
+        {
+            return;
+        }
+
+        let progress = 0;
+        
+        progress = 1 - Phaser.Math.Clamp(this.dashCooldownTimer / TUNING.dashCooldown, 0, 1);
+        // else if (this.has_air_dash)
+        // {
+        //     progress = 1;
+        // }
+
+        if (this.dashBarFlashTimer <= 0 && progress >= 1 && !this.isDashing)
+        {
+            this.dashBarFlashTimer = DASH_BAR_FLASH;
+        }
+
+        const x = body.center.x - DASH_BAR_WIDTH / 2;
+        const y = body.bottom + DASH_BAR_OFFSET;
+
+        if (this.dashBarFlashTimer > 0)
+        {
+            this.dashBarFlashTimer -= delta;
+            const alpha = Math.max(0, this.dashBarFlashTimer / DASH_BAR_FLASH);
+
+            this.dashBar.fillStyle(0xffffff, alpha);
+            this.dashBar.fillRect(x - 1, y - 1, DASH_BAR_WIDTH + 2, DASH_BAR_HEIGHT + 2);
+
+            if (this.dashBarFlashTimer <= 0)
+            {
+                this.dashBarVisible = false;
+            }
+            return;
+        }
+
+        this.dashBar.fillStyle(0x000000, 0.4);
+        this.dashBar.fillRect(x, y, DASH_BAR_WIDTH, DASH_BAR_HEIGHT);
+        this.dashBar.fillStyle(DASH_BAR_COLOR, 0.85);
+        this.dashBar.fillRect(x, y, DASH_BAR_WIDTH * progress, DASH_BAR_HEIGHT);
     }
  
     /* ---------------------------------------------------------------------- */
@@ -805,7 +901,7 @@ export default class GameScene extends Phaser.Scene
     {
         this.buildStartAndFinish(map);
         this.buildTileVisuals(map);
-        this.buildSolidBodies(map);
+        this.buildSolidLayer(map);
         this.buildOneWayPlatforms(map);   // nouveau
         this.buildSpikes(map);
     }
@@ -877,25 +973,39 @@ export default class GameScene extends Phaser.Scene
         }
     }
  
-    // Physique : rectangles fusionnés et invisibles (pas de contour de debug à enlever ici)
-    private buildSolidBodies(map: GameMap)
+    // Physique : un calque de tiles invisible. Arcade y ignore les faces internes entre deux tiles
+    // voisines, donc plus de "rebords fantômes" au milieu des murs.
+    private buildSolidLayer(map: GameMap)
     {
         const rows = map.length;
- 
-        for (const type of Object.keys(SOLID_COLORS))
+        const cols = map[0].length;
+
+        if (!this.textures.exists(SOLID_TEXTURE))
         {
-            for (const rect of mergeCells(map, (cell) => cell === type))
+            const g = this.make.graphics({ x: 0, y: 0 }, false);
+            g.fillStyle(0xffffff, 1);
+            g.fillRect(0, 0, TILE, TILE);
+            g.generateTexture(SOLID_TEXTURE, TILE, TILE);
+            g.destroy();
+        }
+
+        const tilemap = this.make.tilemap({ tileWidth: TILE, tileHeight: TILE, width: cols, height: rows });
+        const tileset = tilemap.addTilesetImage(SOLID_TEXTURE, SOLID_TEXTURE, TILE, TILE)!;
+        this.solidLayer = tilemap.createBlankLayer('solid', tileset)!;
+
+        for (let r = 0; r < rows; r++)
+        {
+            for (let c = 0; c < cols; c++)
             {
-                const w = rect.width * TILE;
-                const h = rect.height * TILE;
-                const x = cellLeft(rect.col);
-                const y = (rows - rect.row - rect.height) * TILE;
- 
-                const block = this.add.rectangle(x + w / 2, y + h / 2, w, h).setVisible(false);
-                this.physics.add.existing(block, true);
-                this.platforms.add(block);
+                if (map[r][c] in SOLID_COLORS)
+                {
+                    this.solidLayer.putTileAt(0, c, rows - 1 - r);
+                }
             }
         }
+
+        this.solidLayer.setCollision(0);
+        this.solidLayer.setVisible(false);
     }
 
     // Plateformes traversables : on fusionne uniquement à l'horizontale (une bande fine en haut de la cellule)
@@ -1011,9 +1121,13 @@ export default class GameScene extends Phaser.Scene
         this.dropThroughTimer = 0;
  
         this.dashTimer = 0;
+        this.dashCooldownTimer = 0;
         this.coyoteTimer = 0;
         this.jumpBufferTimer = 0;
         this.facingDirection = 1;
+
+        this.dashBarVisible = false;
+        this.dashBar.clear();
  
         this.cameras.main.centerOn(this.startX, this.startY);
         this.cameras.main.flash(150, 255, 85, 85);
@@ -1034,6 +1148,7 @@ export default class GameScene extends Phaser.Scene
         body.setAcceleration(0, 0);
         body.allowGravity = false;
         this.isDashing = false;
+        this.dashBar.clear();
  
         if (this.mode === 'solo')
         {
@@ -1114,7 +1229,7 @@ export default class GameScene extends Phaser.Scene
             facing: facing >= 0 ? 1 : -1,
             dashing: this.isDashing,
             gliding: this.isGliding,
-            onFloor: body.onFloor()
+            onFloor: this.isOnGround(body)
         };
     }
 
@@ -1294,4 +1409,3 @@ export default class GameScene extends Phaser.Scene
         }
     }
 }
- 

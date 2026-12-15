@@ -9,6 +9,7 @@ interface PlayerProfile {
   level: number;
   xp: number;
   money: number;
+  avatar_path: string;
 }
 
 function isPlayerProfile(value: unknown): value is PlayerProfile {
@@ -23,7 +24,9 @@ function isPlayerProfile(value: unknown): value is PlayerProfile {
     && 'xp' in value
     && typeof value.xp === 'number'
     && 'money' in value
-    && typeof value.money === 'number';
+    && typeof value.money === 'number'
+    && 'avatar_path' in value
+    && typeof value.avatar_path === 'string';
 }
 
 interface ProfilePageProps {
@@ -50,6 +53,8 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
   const [username, setUsername] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [avatarMessage, setAvatarMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -112,12 +117,77 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
 
       setProfile(result);
       setUsername(result.username);
-      onPlayerUpdate({ id: result.id, username: result.username });
+      onPlayerUpdate({
+        id: result.id,
+        username: result.username,
+        avatar_path: result.avatar_path,
+      });
       setSaveMessage('Username updated.');
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Could not update username.');
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function handleAvatarSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fileInput = event.currentTarget.querySelector<HTMLInputElement>('input[name="avatar"]');
+    const file = fileInput?.files?.[0];
+
+    if (!file) {
+      setError('Choose an avatar image to upload.');
+      setAvatarMessage(null);
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Avatar must be 2 MB or less.');
+      setAvatarMessage(null);
+      return;
+    }
+
+    if (file.type && !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setError('Avatar must be a PNG, JPEG or WEBP image.');
+      setAvatarMessage(null);
+      return;
+    }
+
+    setError(null);
+    setAvatarMessage(null);
+    setIsUploading(true);
+    try {
+      const body = new FormData();
+      body.append('avatar', file);
+
+      const response = await apiFetch(`/api/players/${player.id}/avatar`, {
+        method: 'PUT',
+        body,
+      });
+      if (!response.ok) {
+        throw new Error(await readErrorMessage(
+          response,
+          `Could not update avatar (HTTP ${response.status}).`,
+        ));
+      }
+
+      const result: unknown = await response.json();
+      if (!isPlayerProfile(result) || result.id !== player.id) {
+        throw new Error('The server returned an unexpected player profile.');
+      }
+
+      setProfile(result);
+      onPlayerUpdate({
+        id: result.id,
+        username: result.username,
+        avatar_path: result.avatar_path,
+      });
+      setAvatarMessage('Avatar updated.');
+      if (fileInput) fileInput.value = '';
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : 'Could not update avatar.');
+    } finally {
+      setIsUploading(false);
     }
   }
 
@@ -128,6 +198,28 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
       {error && <p role="alert">{error}</p>}
       {profile && (
         <>
+          <div className="profile-avatar-section">
+            <img
+              className="profile-avatar"
+              src={profile.avatar_path}
+              alt={`${profile.username}'s avatar`}
+            />
+            <form className="profile-avatar-form" onSubmit={handleAvatarSubmit}>
+              <label htmlFor="profile-avatar">Upload a new avatar</label>
+              <input
+                id="profile-avatar"
+                name="avatar"
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                disabled={isUploading}
+              />
+              <p>PNG, JPEG or WEBP, up to 2 MB.</p>
+              <button className="save-button" type="submit" disabled={isUploading}>
+                {isUploading ? 'Uploading...' : 'Upload avatar'}
+              </button>
+              {avatarMessage && <p role="status">{avatarMessage}</p>}
+            </form>
+          </div>
           <form className="profile-username-form" onSubmit={handleUsernameSubmit}>
             <label htmlFor="profile-username">Username</label>
             <input

@@ -55,6 +55,19 @@ CREATE UNIQUE INDEX friendlist_pair_unique
 -- (e.g. showing a player's received friend requests)
 CREATE INDEX friendlist_player2_id ON friendlist (player2);
 
+-- Persisted direct messages between accepted friends
+CREATE TABLE chat_messages (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    sender_id INT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    recipient_id INT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    body VARCHAR(2000) NOT NULL CHECK (length(btrim(body)) BETWEEN 1 AND 2000),
+    sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (sender_id <> recipient_id)
+);
+
+CREATE INDEX chat_messages_pair_order
+    ON chat_messages (LEAST(sender_id, recipient_id), GREATEST(sender_id, recipient_id), id);
+
 -- Create the shop_items table
 CREATE TABLE shop_items (
     id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

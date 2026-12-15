@@ -4,13 +4,14 @@
   import type { Screen } from './PageTypes';
   import type { PlayerSession } from './PlayerSession';
 
-  interface HomeScreenProps {
-    onSelectView: (view: Screen) => void;
-    screen: Screen;
-    player: PlayerSession;
-    balanceRefreshKey: number;
-    onLogout: () => void;
-  }
+interface HomeScreenProps {
+  onSelectView: (view: Screen) => void;
+  screen: Screen;
+  player: PlayerSession;
+  balanceRefreshKey: number;
+  unreadMessageCount: number;
+  onLogout: () => void;
+}
 
   interface PlayerBalance {
     id: number;
@@ -27,13 +28,20 @@
       && typeof value.money === 'number';
   }
 
-  function MainMenuPage({ onSelectView, screen, player, onLogout, balanceRefreshKey }: HomeScreenProps) {
-    const [coinCount, setCoinCount] = useState<number | null>(null);
-    const [isLoadingCoins, setIsLoadingCoins] = useState(true);
-    const [experience, setExperience] = useState<number | null>(null);
-    const [isLoadingExperience, setIsLoadingExperience] = useState(true);
-    const [coinError, setCoinError] = useState<string | null>(null);
-    const [experienceError, setExperienceError] = useState<string | null>(null);
+function MainMenuPage({
+  onSelectView,
+  screen,
+  player,
+  onLogout,
+  balanceRefreshKey,
+  unreadMessageCount,
+}: HomeScreenProps) {
+  const [coinCount, setCoinCount] = useState<number | null>(null);
+  const [isLoadingCoins, setIsLoadingCoins] = useState(true);
+  const [experience, setExperience] = useState<number | null>(null);
+  const [isLoadingExperience, setIsLoadingExperience] = useState(true);
+  const [coinError, setCoinError] = useState<string | null>(null);
+  const [experienceError, setExperienceError] = useState<string | null>(null);
 
     useEffect(() => {
       const controller = new AbortController();
@@ -74,60 +82,75 @@
       return () => controller.abort();
     }, [player.id, balanceRefreshKey]);
 
-    return (
-      <div className="home">
-        <div className="home-menu">
-          <div className="menu-side menu-left">
-            <button className="menu-button nav-button" onClick={() => onSelectView('stats')}><i className="fa-solid fa-list"></i></button>
-            <button className="menu-button nav-button" onClick={() => onSelectView('replay')}><i className="fa-solid fa-arrow-rotate-left"></i></button>
-            <button className="menu-button nav-button" onClick={() => onSelectView('achievement')}><i className="fa-solid fa-trophy"></i></button>
+  return (
+    <div className="home">
+      <div className="home-menu">
+        <div className="menu-side menu-left">
+          <span className="nav-button-wrapper">
             <button
               className="menu-button nav-button"
               type="button"
-              aria-label="Inventory"
-              title="Inventory"
-              onClick={() => onSelectView('inventory')}
+              aria-label="Friends and chat"
+              title="Friends and chat"
+              onClick={() => onSelectView('friends')}
             >
-              <i className="fa-solid fa-box"></i>
+              <i className="fa-solid fa-user-group"></i>
             </button>
-            <button
-              className="menu-button nav-button"
-              type="button"
-              aria-label="Leaderboard"
-              title="Leaderboard"
-              onClick={() => onSelectView('leaderboard')}
-            >
-              <i className="fa-solid fa-ranking-star"></i>
-            </button>
+            {unreadMessageCount > 0 && (
+              <span className="nav-unread-count" aria-label={`${unreadMessageCount} unread notifications`}>
+                {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
+              </span>
+            )}
+          </span>
+          <button className="menu-button nav-button" onClick={() => onSelectView('stats')}><i className="fa-solid fa-list"></i></button>
+          <button className="menu-button nav-button" onClick={() => onSelectView('replay')}><i className="fa-solid fa-arrow-rotate-left"></i></button>
+          <button className="menu-button nav-button" onClick={() => onSelectView('achievement')}><i className="fa-solid fa-trophy"></i></button>
+          <button
+            className="menu-button nav-button"
+            type="button"
+            aria-label="Inventory"
+            title="Inventory"
+            onClick={() => onSelectView('inventory')}
+          >
+            <i className="fa-solid fa-box"></i>
+          </button>
+          <button
+            className="menu-button nav-button"
+            type="button"
+            aria-label="Leaderboard"
+            title="Leaderboard"
+            onClick={() => onSelectView('leaderboard')}
+          >
+            <i className="fa-solid fa-ranking-star"></i>
+          </button>
+        </div>
+        {screen !== 'new-game' && (
+          <h1 className="home-title">Pokipo</h1>
+        )}
+        {screen === 'new-game' && (
+          <p className="small-title">Pokipo</p>
+        )}
+        <div className="menu-side menu-right">
+          <div className="player-identity">
+            <span>{player.username}</span>
+            <button className="logout-button" onClick={onLogout}>Log out</button>
           </div>
-          {screen !== 'new-game' && (
-            <h1 className="home-title">Pokipo</h1>
-          )}
-          {screen === 'new-game' && (
-            <p className="small-title">Pokipo</p>
-          )}
-          <div className="menu-side menu-right">
-            <div className="player-identity">
-              <span>{player.username}</span>
-              <button className="logout-button" onClick={onLogout}>Log out</button>
-            </div>
-            <button
-              className="player-avatar-button"
-              type="button"
-              onClick={() => onSelectView('profile')}
-              aria-label={`View ${player.username}'s profile`}
-            >
-              <img className="player-avatar" src="/imgs/skins/skin_base-32x.png" alt="Player avatar" />
-            </button>
-            <p className="experience" aria-label={`${player.username}'s experience`}>
-              {isLoadingExperience ? '...' : experience === null ? '—' : experience}XP 
-            </p>
-            <p className="coin-count" aria-label={`${player.username}'s coins`}>
-              {isLoadingCoins ? '...' : coinCount === null ? '—' : coinCount}
-            </p>
-            <img className="coin-icon" src="/imgs/money/money.png" alt="Pokipo Logo" />
-            <button className="menu-button nav-button" onClick={() => onSelectView('shop')}><i className="fa-solid fa-cart-shopping"></i></button>
-          </div>
+          <button
+            className="player-avatar-button"
+            type="button"
+            onClick={() => onSelectView('profile')}
+            aria-label={`View ${player.username}'s profile`}
+          >
+            <img className="player-avatar" src={player.avatar_path} alt={`${player.username}'s avatar`} />
+          </button>
+          <p className="experience" aria-label={`${player.username}'s experience`}>
+            {isLoadingExperience ? '...' : experience === null ? '—' : experience}XP 
+          </p>
+          <p className="coin-count" aria-label={`${player.username}'s coins`}>
+            {isLoadingCoins ? '...' : coinCount === null ? '—' : coinCount}
+          </p>
+          <img className="coin-icon" src="/imgs/money/money.png" alt="Pokipo Logo" />
+          <button className="menu-button nav-button" onClick={() => onSelectView('shop')}><i className="fa-solid fa-cart-shopping"></i></button>
         </div>
         {coinError && <p role="alert">{coinError}</p>}
         {experienceError && <p role="alert">{experienceError}</p>}

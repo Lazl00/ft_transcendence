@@ -699,8 +699,8 @@ defineChunk('chimney_4', 10, [2, 3], `
         ..........
         ..........
         ..........
-        ..........
         .........G
+        .........W
         ..PPP.PPPW
         GGGGGGGGGW
         WWWWWWWWWW
@@ -714,15 +714,15 @@ defineChunk('chimney_4', 10, [2, 3], `
     // MILIEU -> MILIEU
     defineChunk('spikes_mid', 7, [7], `
         RRRRRRRRRR
-        ..........
-        ..........
-        ..........
-        ..........
-        ..........
-        ..........
+        .......RR.
+        .......RR.
+        .......RR.
+        .......RR.
+        .......RR.
+        .......RR.
         ....PP....
-        GGGGGGGGGG
-        WWWWWWWWWW
+        GGGGGG...G
+        WWWWWWPPPW
         WWWWWWWWWW
         WWWWWWWWWW
         WWWWWWWWWW
@@ -731,21 +731,21 @@ defineChunk('chimney_4', 10, [2, 3], `
     `),
 
     defineChunk('pit_mid', 6, [6], `
-        RRRRRRRRRR
-        ..........
-        ..........
-        ..........
-        ..........
-        ..........
-        ..........
-        ..........
-        GGG...GGGG
-        WWW...WWWW
-        WWW...WWWW
-        WWW...WWWW
-        WWW...WWWW
-        WWWPPPWWWW
-        WWWWWWWWWW
+        RRRRRRRRRRR
+        RRRRRRRRRRR
+        RRRRRRRRRRR
+        RRRRRRRRRRR
+        RRRRRRRRRRR
+        ......W....
+        ......W....
+        ......W....
+        GGG...WGGG.W
+        WWW...WRRRTW
+        WWW...WWWW.W
+        WWW........W
+        WWW...GGGGGW
+        WWWPPPWWWWWW
+        WWWWWWWWWWWW
     `),
 
     // MILIEU <-> HAUT
@@ -754,12 +754,12 @@ defineChunk('chimney_4', 10, [2, 3], `
     // HAUT -> HAUT
     defineChunk('spikes_high', 9, [9], `
         RRRRRRRRRR
-        ..........
-        ..........
-        ..........
+        ....RRRRRR
         ....PP....
-        GGGGGGGGGG
-        WWWWWWWWWW
+        ..........
+        ....PP.PP.
+        GG..GG.GGG
+        WWPPWWPWWW
         WWWWWWWWWW
         WWWWWWWWWW
         WWWWWWWWWW
@@ -792,22 +792,22 @@ defineChunk('chimney_4', 10, [2, 3], `
     /* ====================================================================== */
 
     // 1. Petites plateformes en escalier : le joueur choisit son timing.
-    defineChunk('stepping_stones_low', 3, [6, 7, 8], `
-        RRRRRRRRRR
-        ..........
-        ..........
-        ..........
-        ..........
-        ..........
-        ..........
-        ..........
-        ..TT......
-        .....TT...
-        ..........
-        GGGGGGGGGG
-        WWWWWWWWWW
-        WWWWWWWWWW
-        WWWWWWWWWW
+    defineChunk('stepping_stones_low', 3, [4, 5], `
+        RRRRRRRRRRR
+        R.....P...W
+        R.........W
+        R..T..P..PW
+        R.P...W..GW
+        RTT...WP..W
+        R...P.WG..W
+        R..TT.W...W
+        ..P...WP..W
+        ..TT..WG...
+        ......W.PP.
+        GGGGGGWGWGG
+        WWWWWWWWWWW
+        WWWWWWWWWWW
+        WWWWWWWWWWW
     `),
 
     // 2. Un obstacle central plus court, avec de l'espace pour l'aborder.
@@ -829,7 +829,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         WWWWWWWWWW
     `),
 
-    // 3. Plateforme au-dessus d'un passage : saute ou passe dessous.
+    // milestone2 3. Plateforme au-dessus d'un passage : saute ou passe dessous.
     defineChunk('low_route_choice',  6, [4], `
         RRRRRRRRRR
         ..........
@@ -984,7 +984,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         ..........
         ..........
         ..........
-        ...T...T..
+        .......T..
         GG......GG
         WWPPPPPPWW
         WWWWWWWWWW
@@ -1348,7 +1348,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         WWWWWWWWWW
     `),
 
-    defineChunk('double_t_fall_9', 6, [3], `
+    defineChunk('double_t_fall_9', 6, [3, 4, 5], `
         RRRRRRRRRR
         ..........
         ..........
@@ -1368,11 +1368,11 @@ defineChunk('chimney_4', 10, [2, 3], `
 
     defineChunk('long_fall_10', 6, [10], `
         RRRRRRRRRR
-        ..........
-        ..........
-        ..........
-        ..........
-        GG........
+        ......RR..
+        ......RR..
+        ......RR..
+        ......RR..
+        GG....RR..
         WW........
         WW........
         WW...PP.PP

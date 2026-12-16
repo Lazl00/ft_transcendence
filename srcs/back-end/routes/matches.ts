@@ -21,9 +21,20 @@ const matchesRoutes: FastifyPluginAsync = async (app) => {
         }
 
         const { rows } = await app.pg.query(
-            `SELECT match_id, is_winner, finish_time_ms, gamemode, status, started_at, finished_at FROM player_history
-             JOIN match_history ON id = match_id WHERE player_id = $1
-             ORDER BY finished_at DESC`,
+            `SELECT ph.match_id, ph.is_winner, ph.finish_time_ms, mh.gamemode,
+                    mh.status, mh.started_at, mh.finished_at,
+                    COALESCE((
+                        SELECT json_agg(json_build_object('id', opponent.id, 'username', opponent.username)
+                                        ORDER BY opponent.username)
+                        FROM player_history opponent_history
+                        JOIN players opponent ON opponent.id = opponent_history.player_id
+                        WHERE opponent_history.match_id = ph.match_id
+                          AND opponent_history.player_id <> ph.player_id
+                    ), '[]'::json) AS opponents
+             FROM player_history ph
+             JOIN match_history mh ON mh.id = ph.match_id
+             WHERE ph.player_id = $1
+             ORDER BY mh.finished_at DESC`,
             [req.params.id]
         );
 

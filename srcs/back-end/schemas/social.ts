@@ -49,3 +49,15 @@ export const sendMessageSchema = {
         additionalProperties: false,
     },
 } as const;
+
+export const typingSchema = {
+    ...chatParamsSchema,
+    body: {
+        type: 'object',
+        properties: {
+            isTyping: { type: 'boolean' },
+        },
+        required: ['isTyping'],
+        additionalProperties: false,
+    },
+} as const;

@@ -1085,8 +1085,28 @@ export default class GameScene extends Phaser.Scene
                 const x = cellLeft(c) + TILE / 2;
                 const y = cellTop(r, rows) + TILE / 2;
 
+                let rotation = 0;
+
+                if (r > 0 && (map[r - 1][c] === 'G' || map[r - 1][c] === 'W' || map[r - 1][c] === 'R'))
+                {
+                    rotation = 0;
+                }
+                else if (r < rows - 1 && (map[r + 1][c] === 'G' || map[r + 1][c] === 'W' || map[r + 1][c] === 'R'))
+                {
+                    rotation = Math.PI;
+                }
+                else if (c > 0 && (map[r][c - 1] === 'G' || map[r][c - 1] === 'W' || map[r][c - 1] === 'R'))
+                {
+                    rotation = Math.PI / 2;
+                }
+                else if (c < cols - 1 && (map[r][c + 1] === 'G' || map[r][c + 1] === 'W' || map[r][c + 1] === 'R'))
+                {
+                    rotation = -Math.PI / 2;
+                }
+
                 this.add.image(x, y, 'spike')
-                    .setDisplaySize(TILE + 20, TILE + 20);
+                    .setDisplaySize(TILE + 5, TILE + 5)
+                    .setRotation(rotation);
             }
         }
 

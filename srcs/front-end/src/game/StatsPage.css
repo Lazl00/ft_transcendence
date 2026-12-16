@@ -20,3 +20,7 @@ td, th {
 tr:nth-child(even) {
   background-color: #29344e;
 }
+
+.opps {
+  margin-left: 10px;
+}

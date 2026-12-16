@@ -11,6 +11,7 @@ interface Friend {
   avatar_path: string;
   invite_status: 'pending' | 'accepted';
   sent_by_me: boolean;
+  is_online: boolean;
 }
 
 interface PlayerResult {
@@ -31,7 +32,8 @@ function isFriend(value: unknown): value is Friend {
     && typeof value.level === 'number'
     && typeof value.avatar_path === 'string'
     && (value.invite_status === 'pending' || value.invite_status === 'accepted')
-    && typeof value.sent_by_me === 'boolean';
+    && typeof value.sent_by_me === 'boolean'
+    && typeof value.is_online === 'boolean';
 }
 
 function isPlayerResult(value: unknown): value is PlayerResult {
@@ -59,6 +61,8 @@ interface FriendsPageProps {
   onMarkConversationRead: (senderId: number) => void;
   friendRequestRefreshKey: number;
   onFriendRequestHandled: () => void;
+  presenceRefreshKey: number;
+  incomingTyping: { sender_id: number; recipient_id: number; is_typing: boolean } | null;
 }
 
 function FriendsPage({
@@ -68,6 +72,8 @@ function FriendsPage({
   onMarkConversationRead,
   friendRequestRefreshKey,
   onFriendRequestHandled,
+  presenceRefreshKey,
+  incomingTyping,
 }: FriendsPageProps) {
   const [friends, setFriends] = useState<Friend[]>([]);
   const [isLoadingFriends, setIsLoadingFriends] = useState(true);
@@ -86,6 +92,8 @@ function FriendsPage({
   const [friendRefreshKey, setFriendRefreshKey] = useState(0);
   const selectedFriendRef = useRef<Friend | null>(null);
   const chatMessagesRef = useRef<HTMLDivElement>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingFriendRef = useRef<number | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -113,7 +121,7 @@ function FriendsPage({
 
     void loadFriends();
     return () => controller.abort();
-  }, [player.id, friendRefreshKey, friendRequestRefreshKey]);
+  }, [player.id, friendRefreshKey, friendRequestRefreshKey, presenceRefreshKey]);
 
   useEffect(() => {
     selectedFriendRef.current = selectedFriend;
@@ -280,6 +288,24 @@ function FriendsPage({
     }
   }
 
+  async function sendTypingStatus(friendId: number, isTyping: boolean) {
+    try {
+      const response = await apiFetch(`/api/chat/${friendId}/typing`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isTyping }),
+      });
+    
+      if (!response.ok) {
+        throw new Error(`Could not update typing status (HTTP ${response.status}).`);
+      }
+    } catch (typingError) {
+      setError(typingError instanceof Error
+        ? typingError.message
+        : 'Could not update typing status.');
+    }
+  }
+
   const acceptedFriends = friends.filter((friend) => friend.invite_status === 'accepted');
   const incomingRequests = friends.filter((friend) => friend.invite_status === 'pending' && !friend.sent_by_me);
   const outgoingRequests = friends.filter((friend) => friend.invite_status === 'pending' && friend.sent_by_me);
@@ -337,7 +363,7 @@ function FriendsPage({
             {isLoadingFriends && <p>Loading friends...</p>}
             {!isLoadingFriends && acceptedFriends.length === 0 && <p>No friends yet.</p>}
             {acceptedFriends.map((friend) => (
-              <div className="friend-row" key={friend.id}>
+              <div className={`friend-row ${friend.is_online ? 'friend-row--online' : 'friend-row--offline'}`}key={friend.id}>
                 <button
                   type="button"
                   className={`friend-select${selectedFriend?.id === friend.id ? ' is-selected' : ''}`}
@@ -441,6 +467,9 @@ function FriendsPage({
                     </time>
                   </article>
                 ))}
+                {incomingTyping && incomingTyping.sender_id === selectedFriend.id && incomingTyping.is_typing && (
+                  <p className="chat-typing-indicator">{selectedFriend.username} is typing...</p>
+                )}
               </div>
               <form className="chat-composer" onSubmit={handleSendMessage}>
                 <label className="visually-hidden" htmlFor="chat-message">Message</label>
@@ -448,7 +477,33 @@ function FriendsPage({
                   id="chat-message"
                   maxLength={2000}
                   value={messageText}
-                  onChange={(event) => setMessageText(event.target.value)}
+                  // onChange={(event) => setMessageText(event.target.value)}
+                  onChange={(event) => {
+                    setMessageText(event.target.value);
+                                  
+                    if (!selectedFriend) return;
+                    const friendId = selectedFriend.id;
+                                  
+                    if (typingTimeoutRef.current !== null) {
+                      clearTimeout(typingTimeoutRef.current);
+                    }
+                  
+                    if (typingFriendRef.current !== friendId) {
+                      if (typingFriendRef.current !== null) {
+                        void sendTypingStatus(typingFriendRef.current, false);
+                      }
+                      typingFriendRef.current = friendId;
+                      void sendTypingStatus(friendId, true);
+                    }
+                  
+                    typingTimeoutRef.current = setTimeout(() => {
+                      typingTimeoutRef.current = null;
+                      if (typingFriendRef.current === friendId) {
+                        typingFriendRef.current = null;
+                        void sendTypingStatus(friendId, false);
+                      }
+                    }, 1000);
+                  }}
                   placeholder="Write a message..."
                   autoComplete="off"
                 />

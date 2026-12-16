@@ -51,6 +51,14 @@
     font: 0.8rem Arial, sans-serif;
 }
 
+.friend-row--online {
+  border-left: 3px solid #53d463;
+}
+
+.friend-row--offline {
+  border-left: 3px solid #7b7b7c;
+}
+
 .friend-search label,
 .friend-list-group h3 {
     color: #8be69a;

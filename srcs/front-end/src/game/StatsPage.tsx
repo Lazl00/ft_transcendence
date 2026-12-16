@@ -10,12 +10,12 @@ interface StatsPageProps {
 interface PlayerMatch {
   match_id: number;
   is_winner: boolean;
-  gamemode: 'CLASSIC';
-  status: 'STARTED' | 'FINISHED' | 'ABANDONED';
+  gamemode: 'CLASSIC' | 'ONLINE';
+  status: 'STARTED' | 'FINISHED' | 'ABANDONED' | 'CANCELED';
   started_at: string;
   finished_at: string | null;
   time_taken: string | null;
-  opponents?: {
+  opponents: {
     id: number;
     username: string;
   }[];
@@ -31,13 +31,23 @@ function isPlayerMatchList(value: unknown): value is PlayerMatch[] {
     && 'is_winner' in match
     && typeof match.is_winner === 'boolean'
     && 'gamemode' in match
-    && match.gamemode === 'CLASSIC'
+    && (match.gamemode === 'CLASSIC' || match.gamemode === 'ONLINE')
     && 'status' in match
-    && (match.status === 'STARTED' || match.status === 'FINISHED' || match.status === 'ABANDONED')
+    && (match.status === 'STARTED' || match.status === 'FINISHED'
+      || match.status === 'ABANDONED' || match.status === 'CANCELED')
     && 'started_at' in match
     && typeof match.started_at === 'string'
     && 'finished_at' in match
     && (typeof match.finished_at === 'string' || match.finished_at === null)
+    && 'opponents' in match
+    && Array.isArray(match.opponents)
+    && match.opponents.every((opponent: unknown) =>
+      typeof opponent === 'object'
+      && opponent !== null
+      && 'id' in opponent
+      && typeof opponent.id === 'number'
+      && 'username' in opponent
+      && typeof opponent.username === 'string')
   );
 }
 
@@ -130,16 +140,15 @@ function StatsPage({ player }: StatsPageProps) {
                       : match.is_winner ? 'Won' : 'Lost'}
                   </td>
                   <td>
-                    {/* {match.opponents && match.opponents.length > 0 ? (
+                    {match.opponents.length > 0 ? (
                       <ul>
                         {match.opponents.map((opponent) => (
-                          <li key={opponent.id}>{opponent.username}</li>
+                          <li className="opps" key={opponent.id}>{opponent.username}</li>
                         ))}
                       </ul>
                     ) : (
                       'No opponents'
-                    )} */}
-                    In development
+                    )}
                   </td>
                 </tr>
               ))}

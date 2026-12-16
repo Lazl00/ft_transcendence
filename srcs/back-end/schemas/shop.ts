@@ -6,7 +6,7 @@ export const createShopItem = {
         type: 'object',
         properties: {
             name: {type: 'string', minLength: 1, maxLength: 64},
-            type: {type: 'string', enum: ['SKIN', 'ANIMATION', 'EMOTE', 'BANNER']},
+            type: {type: 'string', enum: ['SKIN']},
             price: {type: 'integer', minimum: 0, maximum: 999999},
             asset_path: {type: 'string', minLength: 1, maxLength: 255},
         },

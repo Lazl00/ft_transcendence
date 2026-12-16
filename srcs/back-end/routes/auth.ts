@@ -40,6 +40,14 @@ const authRoutes: FastifyPluginAsync = async (app) => {
                     'INSERT INTO player_credentials (player_id, password_hash) VALUES ($1, $2)',
                     [player.id, passwordHash]
                 );
+                await client.query(
+                    'INSERT INTO players_items (player_id, item_id) VALUES ($1, 1)',
+                    [player.id]
+                );
+                await client.query(
+                    'UPDATE players SET equipped_skin_id = 1 WHERE id = $1',
+                    [player.id]
+                );
                 await startSession(client, reply, player.id);
                 return player;
             });

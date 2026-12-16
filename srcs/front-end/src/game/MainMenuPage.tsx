@@ -110,7 +110,7 @@ function MainMenuPage({
             )}
           </span>
           <button className="menu-button nav-button" onClick={() => onSelectView('stats')}><i className="fa-solid fa-list"></i></button>
-          <button className="menu-button nav-button" onClick={() => onSelectView('replay')}><i className="fa-solid fa-arrow-rotate-left"></i></button>
+          <button className="menu-button nav-button" onClick={() => onSelectView('shop')}><i className="fa-solid fa-cart-shopping"></i></button>
           <button className="menu-button nav-button" onClick={() => onSelectView('achievement')}><i className="fa-solid fa-trophy"></i></button>
           <button
             className="menu-button nav-button"
@@ -157,7 +157,6 @@ function MainMenuPage({
             {isLoadingCoins ? '...' : coinCount === null ? '—' : coinCount}
           </p>
           <img className="coin-icon" src="/imgs/money/money.png" alt="Pokipo Logo" />
-          <button className="menu-button nav-button" onClick={() => onSelectView('shop')}><i className="fa-solid fa-cart-shopping"></i></button>
         </div>
         {coinError && <p role="alert">{coinError}</p>}
         {experienceError && <p role="alert">{experienceError}</p>}

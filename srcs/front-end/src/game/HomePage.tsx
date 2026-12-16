@@ -188,12 +188,6 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                         </>
                     )}
                 </>;
-            case 'replay':
-                return <>
-                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
-                    <h2>Replay</h2>
-                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
-                </>;
             case 'achievement':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />

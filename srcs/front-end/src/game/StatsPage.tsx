@@ -10,11 +10,15 @@ interface StatsPageProps {
 interface PlayerMatch {
   match_id: number;
   is_winner: boolean;
-  gamemode: 'CLASSIC';
-  status: 'STARTED' | 'FINISHED' | 'ABANDONED';
+  gamemode: 'CLASSIC' | 'ONLINE';
+  status: 'STARTED' | 'FINISHED' | 'ABANDONED' | 'CANCELED';
   started_at: string;
   finished_at: string | null;
   time_taken: string | null;
+  opponents: {
+    id: number;
+    username: string;
+  }[];
 }
 
 // Match fields use the database/API enum values; unfinished matches have no finish time yet.
@@ -27,13 +31,23 @@ function isPlayerMatchList(value: unknown): value is PlayerMatch[] {
     && 'is_winner' in match
     && typeof match.is_winner === 'boolean'
     && 'gamemode' in match
-    && match.gamemode === 'CLASSIC'
+    && (match.gamemode === 'CLASSIC' || match.gamemode === 'ONLINE')
     && 'status' in match
-    && (match.status === 'STARTED' || match.status === 'FINISHED' || match.status === 'ABANDONED')
+    && (match.status === 'STARTED' || match.status === 'FINISHED'
+      || match.status === 'ABANDONED' || match.status === 'CANCELED')
     && 'started_at' in match
     && typeof match.started_at === 'string'
     && 'finished_at' in match
     && (typeof match.finished_at === 'string' || match.finished_at === null)
+    && 'opponents' in match
+    && Array.isArray(match.opponents)
+    && match.opponents.every((opponent: unknown) =>
+      typeof opponent === 'object'
+      && opponent !== null
+      && 'id' in opponent
+      && typeof opponent.id === 'number'
+      && 'username' in opponent
+      && typeof opponent.username === 'string')
   );
 }
 
@@ -107,26 +121,34 @@ function StatsPage({ player }: StatsPageProps) {
           <table className="stats-table">
             <thead>
               <tr>
-                <th>Match</th>
                 <th>Date</th>
                 <th>Game mode</th>
-                <th>Status</th>
                 <th>Time</th>
                 <th>Result</th>
+                <th>Opponent(s)</th>
               </tr>
             </thead>
             <tbody>
               {matches.map((match) => (
                 <tr key={match.match_id}>
-                  <td>Game {match.match_id}</td>
                   <td>{formatMatchDate(match.started_at)}</td>
                   <td>{match.gamemode}</td>
-                  <td>{match.status}</td>
                   <td>{formatDuration(match.time_taken)}</td>
                   <td>
                     {match.status !== 'FINISHED'
                       ? 'No result'
                       : match.is_winner ? 'Won' : 'Lost'}
+                  </td>
+                  <td>
+                    {match.opponents.length > 0 ? (
+                      <ul>
+                        {match.opponents.map((opponent) => (
+                          <li className="opps" key={opponent.id}>{opponent.username}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      'No opponents'
+                    )}
                   </td>
                 </tr>
               ))}

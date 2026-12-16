@@ -8,7 +8,7 @@ import { UPLOAD_DIR, UPLOAD_URL_PREFIX } from "../plugins/uploads";
 import { isSelf } from "../plugins/auth";
 import { detectImageExt } from "../utils/image";
 import { friendActionSchema, friendRequestSchema, playerSearchSchema } from "../schemas/social";
-import { publishSocialEvent } from "../social-events";
+import { publishSocialEvent, isPlayerOnline } from "../social-events";
 
 // Players profiles, avatar and friendlist
 const playersRoutes: FastifyPluginAsync = async (app) => {
@@ -187,7 +187,10 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
             [req.params.id]
         );
 
-        return (rows);
+        return rows.map((friend) => ({
+            ...friend,
+            is_online: isPlayerOnline(friend.id),
+        }));
     });
 
     // POST send a friend request

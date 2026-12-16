@@ -24,6 +24,19 @@ interface HomePageProps {
     onPlayerUpdate: (player: PlayerSession) => void;
 }
 
+interface PresenceEvent {
+    type: 'presence';
+    player_id: number;
+    is_online: boolean;
+}
+
+interface TypingEvent {
+    type: 'typing';
+    sender_id: number;
+    recipient_id: number;
+    is_typing: boolean;
+}
+
 const SCREEN_STORAGE_PREFIX = 'pokipo.screen.';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -37,6 +50,21 @@ function isFriendSummary(value: unknown): value is {
     return isRecord(value)
         && (value.invite_status === 'pending' || value.invite_status === 'accepted')
         && typeof value.sent_by_me === 'boolean';
+}
+
+function isPresenceEvent(value: unknown): value is PresenceEvent {
+    return isRecord(value)
+        && value.type === 'presence'
+        && typeof value.player_id === 'number'
+        && typeof value.is_online === 'boolean';
+}
+
+function isTypingEvent(value: unknown): value is TypingEvent {
+    return isRecord(value)
+        && value.type === 'typing'
+        && typeof value.sender_id === 'number'
+        && typeof value.recipient_id === 'number'
+        && typeof value.is_typing === 'boolean';
 }
 
 function getStoredScreen(playerId: number): Screen {
@@ -57,6 +85,8 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
     const [unreadCounts, setUnreadCounts] = useState<ReadonlyMap<number, number>>(new Map());
     const [pendingFriendRequestCount, setPendingFriendRequestCount] = useState(0);
     const [friendRequestRefreshKey, setFriendRequestRefreshKey] = useState(0);
+    const [presenceRefreshKey, setPresenceRefreshKey] = useState(0); // Dummy state to force re-render when presence changes
+    const [incomingTyping, setIncomingTyping] = useState<TypingEvent | null>(null);
 
     const onResultSaved = useCallback(() => setCounter((prev) => prev + 1), []); // Function to force re-render
 
@@ -111,6 +141,14 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
             if (isFriendRequestEvent(payload) && payload.recipient_id === player.id) {
                 setPendingFriendRequestCount((count) => count + 1);
                 setFriendRequestRefreshKey((key) => key + 1);
+                return;
+            }
+            if (isPresenceEvent(payload)) {
+                setPresenceRefreshKey((key) => key + 1);
+                return;
+            }
+            if (isTypingEvent(payload) && payload.recipient_id === player.id) {
+                setIncomingTyping(payload);
                 return;
             }
             if (!isChatMessage(payload) || payload.recipient_id !== player.id) return;
@@ -235,6 +273,8 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                         onMarkConversationRead={markConversationRead}
                         friendRequestRefreshKey={friendRequestRefreshKey}
                         onFriendRequestHandled={handleFriendRequestHandled}
+                        presenceRefreshKey={presenceRefreshKey}
+                        incomingTyping={incomingTyping}
                     />
                     <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
                 </>;

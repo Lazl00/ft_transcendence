@@ -1275,20 +1275,20 @@ components:
       required: [id, name, type, price, asset_path]
       properties:
         id:         { type: integer, example: 1 }
-        name:       { type: string, maxLength: 64, example: Dash electrique }
-        type:       { type: string, enum: [SKIN, ANIMATION, EMOTE, BANNER], example: ANIMATION }
-        price:      { type: integer, minimum: 0, example: 500 }
-        asset_path: { type: string, maxLength: 255, example: /animation/dashelectrique }
+        name:       { type: string, maxLength: 64, example: Saule }
+        type:       { type: string, enum: [SKIN], example: SKIN }
+        price:      { type: integer, minimum: 0, example: 100 }
+        asset_path: { type: string, maxLength: 255, example: /player/Saule/idle.png }
 
     NewShopItem:
       type: object
       required: [name, type, price, asset_path]
       additionalProperties: false
       properties:
-        name:       { type: string, minLength: 1, maxLength: 64, example: Dash electrique }
-        type:       { type: string, enum: [SKIN, ANIMATION, EMOTE, BANNER], example: ANIMATION }
-        price:      { type: integer, minimum: 0, maximum: 999999, example: 500 }
-        asset_path: { type: string, minLength: 1, maxLength: 255, example: /animation/dashelectrique }
+        name:       { type: string, minLength: 1, maxLength: 64, example: Saule }
+        type:       { type: string, enum: [SKIN], example: SKIN }
+        price:      { type: integer, minimum: 0, maximum: 999999, example: 100 }
+        asset_path: { type: string, minLength: 1, maxLength: 255, example: /player/Saule/idle.png }
 
     BuyItem:
       type: object

@@ -64,7 +64,7 @@ const shopRoutes: FastifyPluginAsync = async (app) => {
     // GET user items/inventory
     app.get<{ Params: { id: number } }>('/players/:id/inventory', { schema: playerParamsSchema }, async (req, reply) => {
 
-        const player = await app.pg.query('SELECT 1 FROM players WHERE id = $1', [req.params.id]);
+        const player = await app.pg.query('SELECT equipped_skin_id FROM players WHERE id = $1', [req.params.id]);
         if (player.rows.length === 0) {
             return (reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Player not found' }));
         }

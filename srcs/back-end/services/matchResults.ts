@@ -2,8 +2,8 @@ import type { PoolClient } from "pg";
 
 // Rewards given to each player when a match is FINISHED
 export const MATCH_REWARDS = {
-    win:  { xp: 100, money: 50 },
-    loss: { xp: 25,  money: 10 },
+    win:  { xp: 100, money: 100 },
+    loss: { xp: 75,  money: 75 },
 };
 
 export type MatchPlayerResult = { id: number, is_winner: boolean, left?: boolean, finish_time_ms?: number };
@@ -61,8 +61,7 @@ export async function closeMatch(
             [p.id, match.id, p.is_winner, p.finish_time_ms ?? null]
         );
         const finished = status === 'FINISHED';
-        const reward = finished ? (p.is_winner ? MATCH_REWARDS.win : MATCH_REWARDS.loss) : { xp: 0, money: 0 };
-        // FINISHED: winners get a win, the others a loss
+        const reward = finished && !p.left ? (p.is_winner ? MATCH_REWARDS.win : MATCH_REWARDS.loss) : { xp: 0, money: 0 };        // FINISHED: winners get a win, the others a loss
         // ABANDONED: the player(s) who left get a loss, the ones who stayed get nothing
         const win = finished && p.is_winner ? 1 : 0;
         const loss = (finished && !p.is_winner) || (status === 'ABANDONED' && p.left === true) ? 1 : 0;

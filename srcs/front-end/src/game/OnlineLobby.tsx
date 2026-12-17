@@ -11,19 +11,31 @@ interface OnlineLobbyProps {
     onExit: () => void;
 }
 
-// Matchmaking screen: find an opponent, then race. The WebSocket lives here for the whole visit,
+// Two players found each other: the server waits a few seconds for a possible 3rd player
+type Pending = { opponents: OpponentInfo[]; deadline: number };
+
+// Matchmaking screen: find opponents, then race. The WebSocket lives here for the whole visit,
 // so "Play again" reuses it. Leaving the page closes it: the server then handles the forfeit.
 export default function OnlineLobby({ playerId, onResultSaved, onExit }: OnlineLobbyProps) {
     const [net] = useState(() => new OnlineClient());
     const [phase, setPhase] = useState<Phase>('idle');
-    const [match, setMatch] = useState<{ id: number; seed: number; opponent: OpponentInfo } | null>(null);
+    const [match, setMatch] = useState<{ id: number; seed: number; opponents: OpponentInfo[] } | null>(null);
+    const [pending, setPending] = useState<Pending | null>(null);
+    const [secondsLeft, setSecondsLeft] = useState(0);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         const offMessage = net.onMessage((msg) => {
             switch (msg.type) {
+                case 'queued':
+                    setPending(null);   // back in the queue (the pending group dissolved)
+                    break;
+                case 'lobby':
+                    setPending({ opponents: msg.opponents, deadline: performance.now() + msg.waitMs });
+                    break;
                 case 'match_found':
-                    setMatch({ id: msg.matchId, seed: msg.seed, opponent: msg.opponent });
+                    setPending(null);
+                    setMatch({ id: msg.matchId, seed: msg.seed, opponents: msg.opponents });
                     setPhase('racing');
                     break;
                 case 'end':
@@ -31,12 +43,14 @@ export default function OnlineLobby({ playerId, onResultSaved, onExit }: OnlineL
                     break;
                 case 'error':
                     setError(msg.message);
+                    setPending(null);
                     setPhase((p) => (p === 'searching' ? 'idle' : p));
                     break;
             }
         });
         const offClose = net.onClose(() => {
             setError('Connection to the game server lost.');
+            setPending(null);
             setPhase((p) => (p === 'searching' ? 'idle' : p));   // during a race the scene shows it itself
         });
 
@@ -47,9 +61,21 @@ export default function OnlineLobby({ playerId, onResultSaved, onExit }: OnlineL
         };
     }, [net]);
 
+    // Countdown of the "waiting for a 3rd player" window
+    useEffect(() => {
+        if (!pending) {
+            return;
+        }
+        const tick = () => setSecondsLeft(Math.max(0, Math.ceil((pending.deadline - performance.now()) / 1000)));
+        tick();
+        const id = window.setInterval(tick, 250);
+        return () => window.clearInterval(id);
+    }, [pending]);
+
     const search = useCallback(async () => {
         setError(null);
         setMatch(null);
+        setPending(null);
         setPhase('searching');
         try {
             await net.connect();
@@ -62,8 +88,11 @@ export default function OnlineLobby({ playerId, onResultSaved, onExit }: OnlineL
 
     const cancelSearch = () => {
         net.send({ type: 'leave_queue' });
+        setPending(null);
         setPhase('idle');
     };
+
+    const names = match?.opponents.map((o) => o.username).join(' and ') ?? '';
 
     return (
         <div className="online-lobby">
@@ -79,7 +108,14 @@ export default function OnlineLobby({ playerId, onResultSaved, onExit }: OnlineL
 
                 {phase === 'searching' && (
                     <>
-                        <p>Searching for an opponent...</p>
+                        {pending ? (
+                            <>
+                                <p>Opponent found: {pending.opponents.map((o) => o.username).join(', ')}</p>
+                                <p>Waiting for a 3rd player... {secondsLeft}s</p>
+                            </>
+                        ) : (
+                            <p>Searching for an opponent...</p>
+                        )}
                         <button className="mode-button" type="button" onClick={cancelSearch}>
                             <i className="fa-solid fa-xmark"></i>
                             <span>Cancel</span>
@@ -90,14 +126,14 @@ export default function OnlineLobby({ playerId, onResultSaved, onExit }: OnlineL
 
             {(phase === 'racing' || phase === 'over') && match && (
                 <>
-                    <p>You vs {match.opponent.username}</p>
+                    <p>You vs {names}</p>
                     <Game
                         key={match.id}
                         playerId={playerId}
                         mode="online"
                         seed={match.seed}
                         net={net}
-                        opponent={match.opponent}
+                        opponent={match.opponents[0]}
                         onResultSaved={onResultSaved}
                     />
                 </>

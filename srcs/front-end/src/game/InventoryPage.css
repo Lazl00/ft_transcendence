@@ -79,14 +79,14 @@
   align-self: flex-start;
   padding: 0.55rem 0.75rem;
   border: 0;
-  background-color: #46e679;
+  background-color: #319490;
   color: #182033;
   cursor: pointer;
   font: 0.65rem 'Press Start 2P', monospace;
 }
 
 .inventory-card__equip:hover:not(:disabled) {
-  background-color: #7ee787;
+  background-color: #3D804D;
 }
 
 .inventory-card__equip:disabled {

@@ -63,7 +63,7 @@ h2 {
 
 .profile-username-form button {
     color: white;
-    background-color: #4f46e5;
+    background-color: #319490;
     border: none;
     cursor: pointer;
 }
@@ -85,7 +85,7 @@ h2 {
 }
 
 .profile-card dt {
-    color: #53d463;
+    color: #319490;
 }
 
 .profile-card dd {
@@ -99,7 +99,7 @@ h2 {
     font-size: 1rem;
     font-weight: bold;
     color: white;
-    background-color: #4f46e5;
+    background-color: #319490;
     border: none;
     cursor: pointer;
     transition: background-color 0.2s, transform 0.1s;
@@ -110,7 +110,7 @@ h2 {
 }
 
 .back-button:hover {
-    background-color: #46e679;
+    background-color: #3D804D;
 }
 
 .back-button:active {
@@ -161,7 +161,7 @@ h2 {
     font-size: 1rem;
     font-weight: bold;
     color: white;
-    background-color: #4f46e5;
+    background-color: #319490;
     border: none;
     border-radius: 12px;
     cursor: pointer;
@@ -173,7 +173,7 @@ h2 {
 }
 
 .mode-button:hover {
-    background-color: #6359f0;
+    background-color: #3D804D;
 }
 
 .mode-button:active {

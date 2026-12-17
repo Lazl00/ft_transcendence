@@ -29,7 +29,7 @@
 .login-form input {
     min-width: 0;
     padding: 1rem;
-    border: 2px solid #4f46e5;
+    border: 2px solid #319490;
     border-radius: 6px;
     background: #171a27;
     color: white;
@@ -54,14 +54,14 @@
     padding: 1rem;
     border: 0;
     border-radius: 6px;
-    background: #4f46e5;
+    background: #319490;
     color: white;
     cursor: pointer;
     font: inherit;
 }
 
 .login-form button:hover:not(:disabled) {
-    background: #46e679;
+    background: #3D804D;
 }
 
 .login-form button:disabled {

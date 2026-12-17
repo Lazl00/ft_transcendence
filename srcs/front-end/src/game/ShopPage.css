@@ -68,7 +68,7 @@
 
 .costume-card__buy-button {
   align-self: flex-end;
-  background-color: #4f46e5;
+  background-color: #319490;
   color: white;
   border: none;
   padding: 0.5rem 1rem;
@@ -79,7 +79,7 @@
 }
 
 .costume-card__buy-button:hover {
-  background-color: #46e679;
+  background-color: #3D804D;
 }
 
 .costume-card__buy-button:active {
@@ -97,7 +97,7 @@
 }
 
 .shop-purchase-notice--success {
-  color: #7ee787;
+  color: #3D804D;
 }
 
 .shop-purchase-notice--error {

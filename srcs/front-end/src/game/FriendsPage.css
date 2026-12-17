@@ -52,7 +52,7 @@
 }
 
 .friend-row--online {
-  border-left: 3px solid #53d463;
+  border-left: 3px solid #3D804D;
 }
 
 .friend-row--offline {
@@ -87,14 +87,14 @@
 .friends-page button {
     padding: 0.55rem 0.7rem;
     color: #fff;
-    background: #4f46e5;
+    background: #319490;
     border: 0;
     cursor: pointer;
     font: 0.75rem Arial, sans-serif;
 }
 
 .friends-page button:hover:not(:disabled) {
-    background: #46a95f;
+    background: #3D804D;
 }
 
 .friends-page button:disabled {

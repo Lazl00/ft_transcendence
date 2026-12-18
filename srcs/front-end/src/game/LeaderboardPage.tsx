@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
-import './LeaderboardPage.css';
 
 interface LeaderboardPlayer {
   id: number;
@@ -27,6 +26,7 @@ function LeaderboardPage() {
   const [players, setPlayers] = useState<LeaderboardPlayer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const cellClassName = 'border border-[#53627d] p-4 text-left';
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,27 +60,32 @@ function LeaderboardPage() {
   }, []);
 
   return (
-    <section className="leaderboard-page" aria-labelledby="leaderboard-title">
-      <h2 id="leaderboard-title">Leaderboard</h2>
+    <section
+      className="mx-auto mb-16 flex w-[calc(100%-2rem)] max-w-[760px] flex-col gap-6 text-white font-['Press_Start_2P',_monospace]"
+      aria-labelledby="leaderboard-title"
+    >
+      <h2 id="leaderboard-title" className="m-0 text-center text-[1.5rem] tracking-[0] uppercase text-white">
+        Leaderboard
+      </h2>
       {isLoading && <p role="status">Loading leaderboard...</p>}
       {error && <p role="alert">{error}</p>}
       {!isLoading && !error && players.length === 0 && <p>No players to rank yet.</p>}
       {!isLoading && !error && players.length > 0 && (
-        <div className="leaderboard-table-wrapper">
-          <table className="leaderboard-table">
-            <thead>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse bg-[#29344e]">
+            <thead className="text-[#53d463]">
               <tr>
-                <th scope="col">Rank</th>
-                <th scope="col">Player</th>
-                <th scope="col">Wins</th>
+                <th className={cellClassName} scope="col">Rank</th>
+                <th className={cellClassName} scope="col">Player</th>
+                <th className={cellClassName} scope="col">Wins</th>
               </tr>
             </thead>
             <tbody>
               {players.map((player, index) => (
-                <tr key={player.id}>
-                  <td>{index + 1}</td>
-                  <td>{player.username}</td>
-                  <td>{player.wins}</td>
+                <tr key={player.id} className="first:text-[#ffb940]">
+                  <td className={cellClassName}>{index + 1}</td>
+                  <td className={cellClassName}>{player.username}</td>
+                  <td className={cellClassName}>{player.wins}</td>
                 </tr>
               ))}
             </tbody>

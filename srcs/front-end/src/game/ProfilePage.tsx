@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '../api';
 import type { PlayerSession } from './PlayerSession';
-import './ProfilePage.css';
 
 interface PlayerProfile {
   id: number;
@@ -241,40 +240,50 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
     }
   }
 
+  const formFieldClassName = 'box-border w-full p-3 [font:inherit]';
+  const saveButtonClassName = `${formFieldClassName} mb-[10px] border-0 bg-[#319490] text-white cursor-pointer disabled:cursor-wait disabled:opacity-70`;
+
   return (
-    <section className="profile-card" aria-labelledby="profile-title">
-      <h2 id="profile-title">Player Profile</h2>
+    <section
+      className="min-w-[min(24rem,90vw)] bg-[#29344e] p-6 text-white"
+      aria-labelledby="profile-title"
+    >
+      <h2 id="profile-title" className="m-0 text-center text-[1.5rem] tracking-[0] uppercase text-white">
+        Player Profile
+      </h2>
       {isLoading && <p role="status">Loading profile...</p>}
       {error && <p role="alert">{error}</p>}
       {profile && (
         <>
-          <div className="profile-avatar-section">
+          <div className="mt-6 flex items-start gap-6 max-[520px]:flex-col">
             <img
-              className="profile-avatar"
+              className="h-32 w-32 flex-none rounded-full object-cover"
               src={profile.avatar_path}
               alt={`${profile.username}'s avatar`}
             />
-            <form className="profile-avatar-form" onSubmit={handleAvatarSubmit}>
+            <form className="grid min-w-0 flex-1 gap-3" onSubmit={handleAvatarSubmit}>
               <label htmlFor="profile-avatar">Upload a new avatar</label>
               <input
                 id="profile-avatar"
                 name="avatar"
                 type="file"
                 accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                className={formFieldClassName}
                 disabled={isUploading}
               />
-              <p>PNG, JPEG or WEBP, up to 2 MB.</p>
-              <button className="save-button" type="submit" disabled={isUploading}>
+              <p className="m-0">PNG, JPEG or WEBP, up to 2 MB.</p>
+              <button className={saveButtonClassName} type="submit" disabled={isUploading}>
                 {isUploading ? 'Uploading...' : 'Upload avatar'}
               </button>
-              {avatarMessage && <p role="status">{avatarMessage}</p>}
+              {avatarMessage && <p className="m-0" role="status">{avatarMessage}</p>}
             </form>
           </div>
-          <form className="profile-username-form" onSubmit={handleUsernameSubmit}>
+          <form className="mt-6 grid gap-3" onSubmit={handleUsernameSubmit}>
             <label htmlFor="profile-username">Username</label>
             <input
               id="profile-username"
               name="username"
+              className={`${formFieldClassName} min-w-0`}
               autoComplete="username"
               maxLength={32}
               required
@@ -282,17 +291,18 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
               onChange={(event) => setUsername(event.target.value)}
               disabled={isSaving}
             />
-            <button className="save-button" type="submit" disabled={isSaving}>
+            <button className={saveButtonClassName} type="submit" disabled={isSaving}>
               {isSaving ? 'Saving...' : 'Save username'}
             </button>
             {saveMessage && <p role="status">{saveMessage}</p>}
           </form>
-          <form className="profile-username-form" onSubmit={handleEmailSubmit}>
+          <form className="mt-6 grid gap-3" onSubmit={handleEmailSubmit}>
             <label htmlFor="profile-email">Email</label>
             <input
               id="profile-email"
               name="email"
               type="email"
+              className={`${formFieldClassName} min-w-0`}
               autoComplete="email"
               maxLength={254}
               required
@@ -300,16 +310,28 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
               onChange={(event) => setEmail(event.target.value)}
               disabled={isSaving}
             />
-            <button className="save-button" type="submit" disabled={isSaving}>
+            <button className={saveButtonClassName} type="submit" disabled={isSaving}>
               {isSaving ? 'Saving...' : 'Save email'}
             </button>
             {saveMessage && <p role="status">{saveMessage}</p>}
           </form>
-          <dl>
-            <div><dt>Player ID</dt><dd>{profile.id}</dd></div>
-            <div><dt>Level</dt><dd>{profile.level}</dd></div>
-            <div><dt>Experience</dt><dd>{profile.xp} XP</dd></div>
-            <div><dt>Coins</dt><dd>{profile.money}</dd></div>
+          <dl className="grid gap-3">
+            <div className="flex justify-between gap-4">
+              <dt className="text-[#319490]">Player ID</dt>
+              <dd className="m-0">{profile.id}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-[#319490]">Level</dt>
+              <dd className="m-0">{profile.level}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-[#319490]">Experience</dt>
+              <dd className="m-0">{profile.xp} XP</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-[#319490]">Coins</dt>
+              <dd className="m-0">{profile.money}</dd>
+            </div>
           </dl>
         </>
       )}

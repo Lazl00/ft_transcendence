@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
 import type { PlayerSession } from './PlayerSession';
-import './InventoryPage.css';
 
 interface InventoryItem {
   id: number;
@@ -40,6 +39,7 @@ function InventoryPage({ player }: InventoryPageProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [equippingItemId, setEquippingItemId] = useState<number | null>(null);
+  const equipButtonClassName = `[font-family:'Press_Start_2P',_monospace] self-start border-0 bg-[#319490] px-3 py-[0.55rem] text-[0.65rem] text-[#182033] cursor-pointer enabled:hover:bg-[#3D804D] disabled:cursor-not-allowed disabled:bg-[#6b7280] disabled:text-[#e5e7eb]`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -96,25 +96,40 @@ function InventoryPage({ player }: InventoryPageProps) {
   }
 
   return (
-    <section className="inventory-page" aria-labelledby="inventory-title">
-      <h1 id="inventory-title">Inventory</h1>
+    <section
+      className="mx-auto flex w-[calc(100%-2rem)] max-w-[960px] flex-col items-center gap-6 pb-20 text-white font-['Press_Start_2P',_monospace]"
+      aria-labelledby="inventory-title"
+    >
+      <h1 id="inventory-title" className="m-0 text-[2rem]">Inventory</h1>
       {isLoading && <p role="status">Loading inventory...</p>}
       {error && <p role="alert">{error}</p>}
       {!isLoading && !error && items.length === 0 && <p>Your inventory is empty.</p>}
       {!isLoading && !error && items.length > 0 && (
-        <div className="inventory-list">
+        <div className="grid w-full grid-cols-2 gap-4 max-[640px]:grid-cols-1">
           {items.map((item) => (
-            <article className="inventory-card" key={item.id}>
+            <article className="flex min-w-0 items-center gap-4 rounded-lg bg-[#39216b] p-4" key={item.id}>
               {item.type === 'ANIMATION'
-                ? <div className="inventory-card__placeholder">{item.type}</div>
-                : <img className="inventory-card__image" src={item.asset_path} alt={item.name} />}
-              <div className="inventory-card__details">
-                <h2 className="inventory-card__name">{item.name}</h2>
-                <span className="inventory-card__type">{item.type}</span>
-                <span className="inventory-card__owned">Owned</span>
+                ? (
+                  <div className="flex aspect-square w-24 flex-none items-center justify-center bg-[#29344e] text-center text-[0.6rem]">
+                    {item.type}
+                  </div>
+                )
+                : (
+                  <img
+                    className="aspect-square w-24 flex-none object-cover object-left"
+                    src={item.asset_path}
+                    alt={item.name}
+                  />
+                )}
+              <div className="flex min-w-0 flex-col gap-3 [overflow-wrap:anywhere]">
+                <h2 className="m-0 text-center text-[0.9rem] tracking-[0] uppercase text-white">
+                  {item.name}
+                </h2>
+                <span className="text-[0.65rem] text-[#b7bac8]">{item.type}</span>
+                <span className="text-[0.7rem] text-[#7ee787]">Owned</span>
                 {item.type === 'SKIN' && (
                   <button
-                    className="inventory-card__equip"
+                    className={equipButtonClassName}
                     type="button"
                     disabled={item.equipped || equippingItemId !== null}
                     onClick={() => void handleEquipSkin(item)}

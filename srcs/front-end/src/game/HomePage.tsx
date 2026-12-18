@@ -1,7 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import Game from './Game';
 import OnlineLobby from './OnlineLobby';
-import './HomePage.css';
 //import ColorGrid, { placeholderMap } from './ColorGrid';
 import MainMenuPage from './MainMenuPage';
 import StatsPage from './StatsPage';
@@ -174,6 +173,9 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
         setPendingFriendRequestCount((count) => Math.max(0, count - 1));
     }, []);
 
+    const backButtonClassName = '[font-family:inherit] mt-4 mb-8 h-auto w-auto rounded-xl border-0 bg-[#319490] px-8 py-4 text-base font-bold text-white cursor-pointer [transition:background-color_0.2s,transform_0.1s] hover:bg-[#3D804D] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
+    const modeButtonClassName = '[font-family:inherit] flex min-w-40 flex-col items-center justify-center gap-4 rounded-xl border-0 bg-[#319490] px-8 py-6 text-base font-bold text-white cursor-pointer [transition:background-color_0.2s,transform_0.1s] hover:bg-[#3D804D] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
+
     // Function to render the appropriate screen based on the current state
     const renderScreen = () => {
         // Pass the same selected player into each screen that shows player-specific information.
@@ -185,28 +187,30 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
             case 'game-mode':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
-                    <section className="game-mode-selection" aria-labelledby="game-mode-title">
-                        <h2 id="game-mode-title">Choose a game mode</h2>
-                        <div className="game-mode-options">
+                    <section className="flex flex-col items-center gap-8 px-4 py-8" aria-labelledby="game-mode-title">
+                        <h2 id="game-mode-title" className="m-0 text-center text-[1.5rem] tracking-[0] uppercase text-white">
+                            Choose a game mode
+                        </h2>
+                        <div className="flex flex-wrap justify-center gap-4">
                             <button
-                                className="mode-button"
+                                className={modeButtonClassName}
                                 type="button"
                                 onClick={() => { setGameKind('solo'); setCurrentView('new-game'); }}
                             >
-                                <i className="fa-solid fa-user"></i>
+                                <i className="fa-solid fa-user text-5xl"></i>
                                 <span>Solo</span>
                             </button>
                             <button
-                                className="mode-button"
+                                className={modeButtonClassName}
                                 type="button"
                                 onClick={() => { setGameKind('online'); setCurrentView('new-game'); }}
                             >
-                                <i className="fa-solid fa-globe"></i>
+                                <i className="fa-solid fa-globe text-5xl"></i>
                                 <span>Online</span>
                             </button>
                         </div>
                     </section>
-                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                    <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'new-game':
                 return <>
@@ -222,7 +226,7 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                     ) : (
                         <>
                             <Game playerId={player.id} onResultSaved={onResultSaved} />
-                            <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                            <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                         </>
                     )}
                 </>;
@@ -230,38 +234,38 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     <Achievements player={player} />
-                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                    <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'leaderboard':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     <LeaderboardPage />
-                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                    <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;    
             case 'stats':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
-                    <h2>Stats Screen</h2>
+                    <h2 className="m-0 text-center text-[1.5rem] tracking-[0] uppercase text-white">Stats Screen</h2>
                     <StatsPage player={player} />
-                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                    <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'shop':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     <ShopPage player={player} onPurchase={onResultSaved} />
-                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                    <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'inventory':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     <InventoryPage player={player} />
-                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                    <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'profile':
                 return <>
                     <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     <ProfilePage player={player} onPlayerUpdate={onPlayerUpdate} />
-                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                    <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'friends':
                 return <>
@@ -276,7 +280,7 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                         presenceRefreshKey={presenceRefreshKey}
                         incomingTyping={incomingTyping}
                     />
-                    <button className="back-button" onClick={() => setCurrentView('menu')}>Back</button>
+                    <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             default:
                 return <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />;
@@ -285,7 +289,7 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
 
     // Rendering the HomePage component with the current screen and title
     return (
-        <div className="home-page">
+        <div className="flex w-full flex-col items-center [font-family:'Press_Start_2P',_monospace]">
             {renderScreen()}
         </div>
     );

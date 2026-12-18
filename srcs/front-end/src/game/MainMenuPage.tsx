@@ -1,6 +1,5 @@
   import { useEffect, useState } from 'react';
   import { apiFetch } from '../api';
-  import './MainMenuPage.css';
   import type { Screen } from './PageTypes';
   import type { PlayerSession } from './PlayerSession';
 
@@ -89,13 +88,17 @@ function MainMenuPage({
       return () => controller.abort();
     }, [player.id, balanceRefreshKey]);
 
+  const menuButtonClassName = '[font-family:inherit] font-bold text-white bg-[#319490] border-0 cursor-pointer [transition:background-color_0.2s,transform_0.1s] hover:bg-[#3D804D] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
+  const navButtonClassName = `${menuButtonClassName} inline-flex h-20 w-20 items-center justify-center rounded-none p-4 text-5xl`;
+  const titleButtonClassName = 'border-0 bg-transparent text-inherit cursor-pointer [font:inherit] tracking-[inherit] uppercase focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-4';
+
   return (
-    <div className="home">
-      <div className="home-menu">
-        <div className="menu-side menu-left">
-          <span className="nav-button-wrapper">
+    <div className="flex w-full flex-col items-center gap-12 pb-8">
+      <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-[2px]">
+        <div className="flex justify-start gap-[2px] max-[1535px]:grid max-[1535px]:grid-cols-[repeat(3,auto)]">
+          <span className="relative inline-flex">
             <button
-              className="menu-button nav-button"
+              className={navButtonClassName}
               type="button"
               aria-label="Friends and chat"
               title="Friends and chat"
@@ -104,16 +107,19 @@ function MainMenuPage({
               <i className="fa-solid fa-user-group"></i>
             </button>
             {unreadMessageCount > 0 && (
-              <span className="nav-unread-count" aria-label={`${unreadMessageCount} unread notifications`}>
+              <span
+                className="absolute -top-[0.45rem] -right-[0.45rem] min-w-[1.35rem] pointer-events-none rounded-full border-2 border-[#182033] bg-[#ef4444] p-1 text-center text-white [font:0.65rem_Arial,sans-serif]"
+                aria-label={`${unreadMessageCount} unread notifications`}
+              >
                 {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
               </span>
             )}
           </span>
-          <button className="menu-button nav-button" onClick={() => onSelectView('stats')}><i className="fa-solid fa-list"></i></button>
-          <button className="menu-button nav-button" onClick={() => onSelectView('shop')}><i className="fa-solid fa-cart-shopping"></i></button>
-          <button className="menu-button nav-button" onClick={() => onSelectView('achievement')}><i className="fa-solid fa-trophy"></i></button>
+          <button className={navButtonClassName} onClick={() => onSelectView('stats')}><i className="fa-solid fa-list"></i></button>
+          <button className={navButtonClassName} onClick={() => onSelectView('shop')}><i className="fa-solid fa-cart-shopping"></i></button>
+          <button className={navButtonClassName} onClick={() => onSelectView('achievement')}><i className="fa-solid fa-trophy"></i></button>
           <button
-            className="menu-button nav-button"
+            className={navButtonClassName}
             type="button"
             aria-label="Inventory"
             title="Inventory"
@@ -122,7 +128,7 @@ function MainMenuPage({
             <i className="fa-solid fa-box"></i>
           </button>
           <button
-            className="menu-button nav-button"
+            className={navButtonClassName}
             type="button"
             aria-label="Leaderboard"
             title="Leaderboard"
@@ -132,46 +138,70 @@ function MainMenuPage({
           </button>
         </div>
         {screen !== 'new-game' && !isSmallScreen && (
-          <h1 className="home-title">
-            <button className="title-home-button" type="button" onClick={() => onSelectView('menu')}>
+          <h1 className="m-0 text-center text-[5rem] leading-[1.4] tracking-[0] uppercase text-[#319490]">
+            <button className={titleButtonClassName} type="button" onClick={() => onSelectView('menu')}>
               Pokipo
             </button>
           </h1>
         )}
         {(screen === 'new-game' || isSmallScreen) && (
-          <p className="small-title">
-            <button className="title-home-button" type="button" onClick={() => onSelectView('menu')}>
+          <p className="m-0 text-center text-[2.5rem] leading-[1.4] tracking-[0] uppercase text-[#319490]">
+            <button className={titleButtonClassName} type="button" onClick={() => onSelectView('menu')}>
               Pokipo
             </button>
           </p>
         )}
-        <div className="menu-side menu-right">
-          <div className="player-identity">
+        <div className="flex justify-end gap-[2px] max-[1535px]:grid max-[1535px]:grid-cols-[repeat(2,auto)]">
+          <div className="flex flex-col justify-center items-end gap-[0.35rem] px-3 text-[0.65rem] text-white [overflow-wrap:anywhere]">
             <span>{player.username}</span>
-            <button className="logout-button" onClick={onLogout}>Log out</button>
+            <button
+              className="border-0 bg-transparent text-[#424244] cursor-pointer hover:text-white hover:underline [font:0.65rem_Arial,sans-serif]"
+              onClick={onLogout}
+            >
+              Log out
+            </button>
           </div>
           <button
-            className="player-avatar-button"
+            className="cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
             type="button"
             onClick={() => onSelectView('profile')}
             aria-label={`View ${player.username}'s profile`}
           >
-            <img className="player-avatar" src={player.avatar_path} alt={`${player.username}'s avatar`} />
+            <img
+              className="mt-2 mr-4 h-12 w-12 rounded-full object-cover max-[1535px]:mr-0"
+              src={player.avatar_path}
+              alt={`${player.username}'s avatar`}
+            />
           </button>
-          <p className="experience" aria-label={`${player.username}'s experience`}>
+          <p
+            className="mr-2 pt-4 text-[2.5rem] font-bold text-[#319490] max-[1535px]:mr-0 max-[1535px]:pt-0"
+            aria-label={`${player.username}'s experience`}
+          >
             {isLoadingExperience ? '...' : experience === null ? '—' : experience}
           </p>
-          <p className="experience">XP </p>
-          <p className="coin-count" aria-label={`${player.username}'s coins`}>
+          <p className="mr-2 pt-4 text-[2.5rem] font-bold text-[#319490] max-[1535px]:mr-0 max-[1535px]:pt-0">XP </p>
+          <p
+            className="mr-2 pt-4 text-[2.5rem] font-bold text-[#ffb940] max-[1535px]:mr-8 max-[1535px]:pt-0"
+            aria-label={`${player.username}'s coins`}
+          >
             {isLoadingCoins ? '...' : coinCount === null ? '—' : coinCount}
           </p>
-          <img className="coin-icon" src="/imgs/money/money.png" alt="Pokipo Logo" />
+          <img
+            className="mt-2 mr-4 h-12 w-12 max-[1535px]:mr-0"
+            src="/imgs/money/money.png"
+            alt="Pokipo Logo"
+          />
         </div>
         {coinError && <p role="alert">{coinError}</p>}
         {experienceError && <p role="alert">{experienceError}</p>}
       </div>
       {screen === 'menu' && (
-        <button className="menu-button play-button" onClick={() => onSelectView('game-mode')}><i className="fa-solid fa-play"></i></button>
+        <button
+          className={`${menuButtonClassName} h-auto w-auto rounded-lg px-20 pt-8 pb-10 text-[5rem] [text-shadow:0_2px_10px_rgb(40,104,102)]`}
+          onClick={() => onSelectView('game-mode')}
+        >
+          <i className="fa-solid fa-play"></i>
+        </button>
       )}
     </div>
     );

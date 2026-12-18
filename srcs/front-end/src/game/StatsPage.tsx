@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
-import './StatsPage.css';
 import type { PlayerSession } from './PlayerSession';
 
 interface StatsPageProps {
@@ -108,8 +107,10 @@ function StatsPage({ player }: StatsPageProps) {
     return () => controller.abort();
   }, [player.id]);
 
+  const cellClassName = 'border border-[#dddddd] p-2 text-left';
+
   return (
-    <div className="stats">
+    <div className="text-white">
       {isLoading && <p role="status">Loading stats...</p>}
       {error && <p role="alert">{error}</p>}
       {!isLoading && !error && matches.length === 0 && (
@@ -117,33 +118,35 @@ function StatsPage({ player }: StatsPageProps) {
       )}
       {!isLoading && !error && matches.length > 0 && (
         <>
-          <h2>{player.username}'s match history</h2>
-          <table className="stats-table">
-            <thead>
+          <h2 className="m-0 text-center text-[1.5rem] tracking-[0] uppercase text-white">
+            {player.username}'s match history
+          </h2>
+          <table className="w-full border-collapse">
+            <thead className="text-[#53d463]">
               <tr>
-                <th>Date</th>
-                <th>Game mode</th>
-                <th>Time</th>
-                <th>Result</th>
-                <th>Opponent(s)</th>
+                <th className={cellClassName}>Date</th>
+                <th className={cellClassName}>Game mode</th>
+                <th className={cellClassName}>Time</th>
+                <th className={cellClassName}>Result</th>
+                <th className={cellClassName}>Opponent(s)</th>
               </tr>
             </thead>
             <tbody>
               {matches.map((match) => (
-                <tr key={match.match_id}>
-                  <td>{formatMatchDate(match.started_at)}</td>
-                  <td>{match.gamemode}</td>
-                  <td>{formatDuration(match.time_taken)}</td>
-                  <td>
+                <tr key={match.match_id} className="even:bg-[#29344e]">
+                  <td className={cellClassName}>{formatMatchDate(match.started_at)}</td>
+                  <td className={cellClassName}>{match.gamemode}</td>
+                  <td className={cellClassName}>{formatDuration(match.time_taken)}</td>
+                  <td className={cellClassName}>
                     {match.status !== 'FINISHED'
                       ? 'No result'
                       : match.is_winner ? 'Won' : 'Lost'}
                   </td>
-                  <td>
+                  <td className={cellClassName}>
                     {match.opponents.length > 0 ? (
                       <ul>
                         {match.opponents.map((opponent) => (
-                          <li className="opps" key={opponent.id}>{opponent.username}</li>
+                          <li className="ml-[10px]" key={opponent.id}>{opponent.username}</li>
                         ))}
                       </ul>
                     ) : (

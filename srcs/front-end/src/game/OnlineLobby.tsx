@@ -93,8 +93,8 @@ export default function OnlineLobby({ playerId, onResultSaved, onExit }: OnlineL
     };
 
     const names = match?.opponents.map((o) => o.username).join(' and ') ?? '';
-    const modeButtonClassName = '[font-family:inherit] flex min-w-40 flex-col items-center justify-center gap-4 rounded-xl border-0 bg-[#319490] px-8 py-6 text-base font-bold text-white cursor-pointer [transition:background-color_0.2s,transform_0.1s] hover:bg-[#3D804D] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
-    const backButtonClassName = '[font-family:inherit] mt-4 mb-8 h-auto w-auto rounded-xl border-0 bg-[#319490] px-8 py-4 text-base font-bold text-white cursor-pointer [transition:background-color_0.2s,transform_0.1s] hover:bg-[#3D804D] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
+    const modeButtonClassName = '[font-family:inherit] flex min-w-40 flex-col items-center justify-center gap-4 rounded-xl border-0 bg-[#319490] px-8 py-6 text-base font-bold text-white cursor-pointer [transition:background-color_0.2s,transform_0.1s] hover:bg-[#26706d] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
+    const backButtonClassName = '[font-family:inherit] mt-4 mb-8 h-auto w-auto rounded-xl border-0 bg-[#319490] px-8 py-4 text-base font-bold text-white cursor-pointer [transition:background-color_0.2s,transform_0.1s] hover:bg-[#26706d] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
 
     return (
         <div className="flex flex-col items-center gap-4 p-4 text-center text-white [&_p]:m-0 [&_p]:text-base">

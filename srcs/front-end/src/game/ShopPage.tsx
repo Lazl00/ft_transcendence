@@ -144,7 +144,7 @@ function ShopPage({ player, onPurchase }: ShopPageProps) {
       {error && <p role="alert">{error}</p>}
       {purchaseNotice && (
         <p
-          className={`m-0 text-center ${purchaseNotice.type === 'success' ? 'text-[#3D804D]' : 'text-[#ff8080]'}`}
+          className={`m-0 text-center ${purchaseNotice.type === 'success' ? 'text-[#14683f]' : 'text-[#ff8080]'}`}
           role={purchaseNotice.type === 'error' ? 'alert' : 'status'}
         >
           {purchaseNotice.message}
@@ -154,7 +154,7 @@ function ShopPage({ player, onPurchase }: ShopPageProps) {
       {!isLoading && !error && items.length > 0 && (
         <div className="grid w-[calc(100%-2rem)] max-w-[960px] grid-cols-2 gap-4 max-[640px]:grid-cols-1">
           {items.map((item) => (
-            <div key={item.id} className="flex min-w-0 flex-col items-start gap-3 rounded-lg bg-[#39216b] p-4">
+            <div key={item.id} className="flex min-w-0 flex-col items-start gap-3 rounded-lg bg-[#2d4b66] p-4">
               <h3 className="mb-3">{item.name}</h3>
               <div className="grid w-full grid-cols-[minmax(32px,20%)_minmax(0,1fr)] items-start gap-4">
                 <img
@@ -165,7 +165,7 @@ function ShopPage({ player, onPurchase }: ShopPageProps) {
                 <div className="flex flex-col gap-2 pl-8">
                   <p className="self-end text-base font-bold text-[#ffb940]">${item.price.toFixed(2)}</p>
                   <button
-                    className="[font-family:inherit] self-end rounded border-0 bg-[#319490] px-4 py-2 text-[0.8rem] text-white cursor-pointer hover:bg-[#3D804D] active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="[font-family:inherit] self-end rounded border-0 bg-[#319490] px-4 py-2 text-[0.8rem] text-white cursor-pointer hover:bg-[#26706d] active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={ownedItemIds.has(item.id) || buyingItemId !== null}
                     onClick={() => void purchaseItem(item)}
                   >

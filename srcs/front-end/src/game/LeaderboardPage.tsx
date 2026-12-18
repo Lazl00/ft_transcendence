@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
-
+ 
 interface LeaderboardPlayer {
   id: number;
   username: string;
   wins: number;
 }
-
+ 
 function isLeaderboardPlayerList(value: unknown): value is LeaderboardPlayer[] {
   return Array.isArray(value) && value.every((player) =>
     typeof player === 'object'
@@ -21,28 +21,28 @@ function isLeaderboardPlayerList(value: unknown): value is LeaderboardPlayer[] {
     && player.wins >= 0
   );
 }
-
+ 
 function LeaderboardPage() {
   const [players, setPlayers] = useState<LeaderboardPlayer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const cellClassName = 'border border-[#53627d] p-4 text-left';
-
+ 
   useEffect(() => {
     const controller = new AbortController();
-
+ 
     async function loadLeaderboard() {
       try {
         const response = await apiFetch('/api/players', { signal: controller.signal });
         if (!response.ok) {
           throw new Error(`Could not load leaderboard (HTTP ${response.status}).`);
         }
-
+ 
         const result: unknown = await response.json();
         if (!isLeaderboardPlayerList(result)) {
           throw new Error('The server returned leaderboard data in an unexpected format.');
         }
-
+ 
         const topPlayers = [...result]
           .sort((a, b) => b.wins - a.wins || a.username.localeCompare(b.username))
           .slice(0, 5);
@@ -54,11 +54,11 @@ function LeaderboardPage() {
         if (!controller.signal.aborted) setIsLoading(false);
       }
     }
-
+ 
     void loadLeaderboard();
     return () => controller.abort();
   }, []);
-
+ 
   return (
     <section
       className="mx-auto mb-16 flex w-[calc(100%-2rem)] max-w-[760px] flex-col gap-6 text-white font-['Press_Start_2P',_monospace]"
@@ -73,7 +73,7 @@ function LeaderboardPage() {
       {!isLoading && !error && players.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse bg-[#29344e]">
-            <thead className="text-[#53d463]">
+            <thead className="bg-[#1f3b4d] text-white">
               <tr>
                 <th className={cellClassName} scope="col">Rank</th>
                 <th className={cellClassName} scope="col">Player</th>
@@ -95,5 +95,6 @@ function LeaderboardPage() {
     </section>
   );
 }
-
+ 
 export default LeaderboardPage;
+ 

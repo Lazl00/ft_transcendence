@@ -25,7 +25,7 @@ const app: FastifyInstance = Fastify({
 
 // Rate limiting first, so it applies to every route registered after it
 app.register(rateLimit, {
-    max: 100,
+    max: 600,
     timeWindow: '1 minute'
 });
 

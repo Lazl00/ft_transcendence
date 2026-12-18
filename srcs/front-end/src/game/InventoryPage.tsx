@@ -39,7 +39,7 @@ function InventoryPage({ player }: InventoryPageProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [equippingItemId, setEquippingItemId] = useState<number | null>(null);
-  const equipButtonClassName = `[font-family:'Press_Start_2P',_monospace] self-start border-0 bg-[#319490] px-3 py-[0.55rem] text-[0.65rem] text-[#182033] cursor-pointer enabled:hover:bg-[#3D804D] disabled:cursor-not-allowed disabled:bg-[#6b7280] disabled:text-[#e5e7eb]`;
+  const equipButtonClassName = `[font-family:'Press_Start_2P',_monospace] self-start border-0 bg-[#319490] px-3 py-[0.55rem] text-[0.65rem] text-[#182033] cursor-pointer enabled:hover:bg-[#26706d] disabled:cursor-not-allowed disabled:bg-[#6b7280] disabled:text-[#e5e7eb]`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -107,7 +107,7 @@ function InventoryPage({ player }: InventoryPageProps) {
       {!isLoading && !error && items.length > 0 && (
         <div className="grid w-full grid-cols-2 gap-4 max-[640px]:grid-cols-1">
           {items.map((item) => (
-            <article className="flex min-w-0 items-center gap-4 rounded-lg bg-[#39216b] p-4" key={item.id}>
+            <article className="flex min-w-0 items-center gap-4 rounded-lg bg-[#2d4b66] p-4" key={item.id}>
               {item.type === 'ANIMATION'
                 ? (
                   <div className="flex aspect-square w-24 flex-none items-center justify-center bg-[#29344e] text-center text-[0.6rem]">

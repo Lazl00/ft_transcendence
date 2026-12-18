@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
 import type { PlayerSession } from './PlayerSession';
-
+ 
 interface StatsPageProps {
   player: PlayerSession;
 }
-
+ 
 interface PlayerMatch {
   match_id: number;
   is_winner: boolean;
@@ -19,7 +19,7 @@ interface PlayerMatch {
     username: string;
   }[];
 }
-
+ 
 // Match fields use the database/API enum values; unfinished matches have no finish time yet.
 function isPlayerMatchList(value: unknown): value is PlayerMatch[] {
   return Array.isArray(value) && value.every((match) =>
@@ -49,26 +49,26 @@ function isPlayerMatchList(value: unknown): value is PlayerMatch[] {
       && typeof opponent.username === 'string')
   );
 }
-
+ 
 function formatMatchDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
   return date.toLocaleDateString();
 }
-
+ 
 function formatDuration(value: string | null): string {
   if (!value) return '—';
   return `${value} sec`;
 }
-
+ 
 function StatsPage({ player }: StatsPageProps) {
   const [matches, setMatches] = useState<PlayerMatch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
+ 
   useEffect(() => {
     const controller = new AbortController();
-
+ 
     async function loadMatches() {
       try {
         // Request history for the selected player rather than looking up a global first player.
@@ -78,12 +78,12 @@ function StatsPage({ player }: StatsPageProps) {
         if (!matchesResponse.ok) {
           throw new Error(`Could not load match history (HTTP ${matchesResponse.status}).`);
         }
-
+ 
         const matchesResult: unknown = await matchesResponse.json();
         if (!isPlayerMatchList(matchesResult)) {
           throw new Error('The server returned match history in an unexpected format.');
         }
-
+ 
         matchesResult.forEach((match) => {
           if (match.finished_at && match.started_at) {
             const finishedAt = new Date(match.finished_at).getTime();
@@ -93,7 +93,7 @@ function StatsPage({ player }: StatsPageProps) {
             match.time_taken = null;
           }
         });
-
+ 
         setMatches(matchesResult);
       } catch (loadError) {
         if (controller.signal.aborted) return;
@@ -102,13 +102,13 @@ function StatsPage({ player }: StatsPageProps) {
         if (!controller.signal.aborted) setIsLoading(false);
       }
     }
-
+ 
     void loadMatches();
     return () => controller.abort();
   }, [player.id]);
-
+ 
   const cellClassName = 'border border-[#dddddd] p-2 text-left';
-
+ 
   return (
     <div className="text-white">
       {isLoading && <p role="status">Loading stats...</p>}
@@ -122,7 +122,7 @@ function StatsPage({ player }: StatsPageProps) {
             {player.username}'s match history
           </h2>
           <table className="w-full border-collapse">
-            <thead className="text-[#53d463]">
+            <thead className="bg-[#1f3b4d] text-white">
               <tr>
                 <th className={cellClassName}>Date</th>
                 <th className={cellClassName}>Game mode</th>
@@ -133,7 +133,10 @@ function StatsPage({ player }: StatsPageProps) {
             </thead>
             <tbody>
               {matches.map((match) => (
-                <tr key={match.match_id} className="even:bg-[#29344e]">
+                <tr
+                  key={match.match_id}
+                  className={match.status === 'FINISHED' && match.is_winner ? 'bg-[#34557a]' : 'bg-[#29344e]'}
+                >
                   <td className={cellClassName}>{formatMatchDate(match.started_at)}</td>
                   <td className={cellClassName}>{match.gamemode}</td>
                   <td className={cellClassName}>{formatDuration(match.time_taken)}</td>
@@ -162,5 +165,6 @@ function StatsPage({ player }: StatsPageProps) {
     </div>
   );
 }
-
+ 
 export default StatsPage;
+ 

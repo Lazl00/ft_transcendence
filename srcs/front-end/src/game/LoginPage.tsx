@@ -29,7 +29,7 @@ function LoginPage({ onLogin }: LoginPageProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isRegister = mode === 'register';
-  const submitButtonClassName = 'rounded-[6px] border-0 bg-[#319490] p-4 text-white cursor-pointer [font:inherit] enabled:hover:bg-[#3D804D] disabled:cursor-wait disabled:opacity-70';
+  const submitButtonClassName = 'rounded-[6px] border-0 bg-[#319490] p-4 text-white cursor-pointer [font:inherit] enabled:hover:bg-[#26706d] disabled:cursor-wait disabled:opacity-70';
   const modeButtonClassName = 'rounded-[6px] border-0 bg-transparent p-4 text-[#b7bac8] cursor-pointer [font-family:Arial,sans-serif] text-[0.95rem] leading-[1.8] underline enabled:hover:bg-transparent enabled:hover:text-white disabled:cursor-wait disabled:opacity-70';
 
   function switchMode() {

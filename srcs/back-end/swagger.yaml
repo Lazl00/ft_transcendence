@@ -1324,9 +1324,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/ShopItem'
         - type: object
-          required: [acquired_at]
+          required: [acquired_at, equipped]
           properties:
             acquired_at: { type: string, format: date-time }
+            equipped: { type: boolean, description: Whether this is the player's currently equipped skin }
 
     AchievementStat:
       type: string

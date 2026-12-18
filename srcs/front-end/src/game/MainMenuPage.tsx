@@ -132,10 +132,18 @@ function MainMenuPage({
           </button>
         </div>
         {screen !== 'new-game' && !isSmallScreen && (
-          <h1 className="home-title">Pokipo</h1>
+          <h1 className="home-title">
+            <button className="title-home-button" type="button" onClick={() => onSelectView('menu')}>
+              Pokipo
+            </button>
+          </h1>
         )}
         {(screen === 'new-game' || isSmallScreen) && (
-          <p className="small-title">Pokipo</p>
+          <p className="small-title">
+            <button className="title-home-button" type="button" onClick={() => onSelectView('menu')}>
+              Pokipo
+            </button>
+          </p>
         )}
         <div className="menu-side menu-right">
           <div className="player-identity">
@@ -151,8 +159,9 @@ function MainMenuPage({
             <img className="player-avatar" src={player.avatar_path} alt={`${player.username}'s avatar`} />
           </button>
           <p className="experience" aria-label={`${player.username}'s experience`}>
-            {isLoadingExperience ? '...' : experience === null ? '—' : experience}XP 
+            {isLoadingExperience ? '...' : experience === null ? '—' : experience}
           </p>
+          <p className="experience">XP </p>
           <p className="coin-count" aria-label={`${player.username}'s coins`}>
             {isLoadingCoins ? '...' : coinCount === null ? '—' : coinCount}
           </p>

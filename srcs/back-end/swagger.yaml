@@ -50,7 +50,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Credentials'
+              $ref: '#/components/schemas/Registration'
       responses:
         '201':
           description: The created player, now logged in
@@ -62,7 +62,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Player'
         '400':
-          description: Invalid body (missing field, username over 32 characters, password under 8 or over 72 characters)
+          description: Invalid body (missing field, invalid email, username over 32 characters, password under 8 or over 72 characters)
           content:
             application/json:
               schema:
@@ -73,7 +73,7 @@ paths:
                 error: Bad Request
                 message: body/password must NOT have fewer than 8 characters
         '409':
-          description: Username already taken
+          description: Username or email already taken
           content:
             application/json:
               schema:
@@ -81,7 +81,7 @@ paths:
               example:
                 statusCode: 409
                 error: Conflict
-                message: Username already taken
+                message: Username or email is already taken
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -1194,6 +1194,11 @@ components:
       properties:
         id:          { type: integer, example: 1 }
         username:    { type: string, maxLength: 32, example: Alice }
+        email:
+          type: string
+          format: email
+          description: Unique email of the player. Only returned by the /api/auth routes, GET /api/players and GET /api/players/{id}
+          example: alice@example.com
         level:       { type: integer, example: 7 }
         xp:          { type: integer, example: 1200 }
         money:       { type: integer, minimum: 0, example: 1532 }
@@ -1209,6 +1214,15 @@ components:
           type: [string, 'null']
           description: Name of the equipped skin, also its sprite folder (public/player/<skin_name>/); null when the default skin (Rose) is used. Only returned by GET /api/players/{id}
           example: Azur
+
+    Registration:
+      type: object
+      required: [username, email, password]
+      additionalProperties: false
+      properties:
+        username: { type: string, minLength: 1, maxLength: 32, example: Alice }
+        email:    { type: string, format: email, maxLength: 254, example: alice@example.com }
+        password: { type: string, format: password, minLength: 8, maxLength: 72, example: correct-horse-battery }
 
     Credentials:
       type: object

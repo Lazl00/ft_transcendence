@@ -38,14 +38,14 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
     // GET all players profiles
     app.get('/players', async (req, reply) => {
         const { rows } = await app.pg.query(
-            'SELECT p.id, p.username, p.level, p.xp, p.money, p.wins, p.losses, p.winrate, p.avatar_path FROM players p');
+            'SELECT p.id, p.username, p.email, p.level, p.xp, p.money, p.wins, p.losses, p.winrate, p.avatar_path FROM players p');
         return (rows);
     });
 
     // GET single player profile
     app.get<{ Params: { id: number } }>('/players/:id', { schema: playerParamsSchema }, async (req, reply) => {
         const { rows } = await app.pg.query(
-            `SELECT id, username, level, xp, money, wins, losses, winrate, avatar_path,
+            `SELECT id, username, email, level, xp, money, wins, losses, winrate, avatar_path,
                 (SELECT name FROM shop_items WHERE shop_items.id = players.equipped_skin_id) AS skin_name
              FROM players WHERE id = $1`,
             [req.params.id]

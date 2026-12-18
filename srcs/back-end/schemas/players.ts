@@ -8,8 +8,9 @@ export const updatePlayerProfileSchema = {
         type: 'object',
         properties: {
             username: {type: 'string', minLength: 1, maxLength: 32},
+            email: {type: 'string', format: 'email', maxLength: 254},
         },
-        required: ['username'],
+        minProperties: 1,
         additionalProperties: false,
     }
 };

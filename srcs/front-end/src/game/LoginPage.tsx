@@ -24,6 +24,7 @@ async function readErrorMessage(response: Response, fallback: string): Promise<s
 function LoginPage({ onLogin }: LoginPageProps) {
   const [mode, setMode] = useState<Mode>('login');
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -38,8 +39,13 @@ function LoginPage({ onLogin }: LoginPageProps) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedUsername = username.trim();
+    const trimmedEmail = email.trim();
     if (!trimmedUsername) {
       setError('Enter a username to continue.');
+      return;
+    }
+    if (!trimmedEmail) {
+      setError('Enter an email to continue.');
       return;
     }
     if (password.length < 8) {
@@ -54,7 +60,7 @@ function LoginPage({ onLogin }: LoginPageProps) {
       const response = await fetch(isRegister ? '/api/auth/register' : '/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: trimmedUsername, password }),
+        body: JSON.stringify({ username: trimmedUsername, password, email: trimmedEmail }),
       });
 
       if (!response.ok) {
@@ -89,6 +95,18 @@ function LoginPage({ onLogin }: LoginPageProps) {
           required
           value={username}
           onChange={(event) => setUsername(event.target.value)}
+          disabled={isSubmitting}
+        />
+        <label htmlFor="email">Email</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          maxLength={128}
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
           disabled={isSubmitting}
         />
         <label htmlFor="password">Password</label>

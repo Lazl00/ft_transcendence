@@ -10,6 +10,7 @@ interface PlayerProfile {
   xp: number;
   money: number;
   avatar_path: string;
+  email: string;
 }
 
 function isPlayerProfile(value: unknown): value is PlayerProfile {
@@ -26,7 +27,9 @@ function isPlayerProfile(value: unknown): value is PlayerProfile {
     && 'money' in value
     && typeof value.money === 'number'
     && 'avatar_path' in value
-    && typeof value.avatar_path === 'string';
+    && typeof value.avatar_path === 'string'
+    && 'email' in value
+    && typeof value.email === 'string';
 }
 
 interface ProfilePageProps {
@@ -55,6 +58,7 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [avatarMessage, setAvatarMessage] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,6 +77,7 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
 
         setProfile(result);
         setUsername(result.username);
+        setEmail(result.email);
       } catch (loadError) {
         if (controller.signal.aborted) return;
         setError(loadError instanceof Error ? loadError.message : 'Could not load player profile.');
@@ -125,6 +130,51 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
       setSaveMessage('Username updated.');
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Could not update username.');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setError('Email cannot be empty.');
+      setSaveMessage(null);
+      return;
+    }
+
+    setError(null);
+    setSaveMessage(null);
+    setIsSaving(true);
+    try {
+      const response = await apiFetch(`/api/players/${player.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmedEmail }),
+      });
+      if (!response.ok) {
+        throw new Error(await readErrorMessage(
+          response,
+          `Could not update email (HTTP ${response.status}).`,
+        ));
+      }
+
+      const result: unknown = await response.json();
+      if (!isPlayerProfile(result) || result.id !== player.id) {
+        throw new Error('The server returned an unexpected player profile.');
+      }
+
+      setProfile(result);
+      setEmail(result.email);
+      onPlayerUpdate({
+        id: result.id,
+        username: result.username,
+        avatar_path: result.avatar_path,
+      });
+      setSaveMessage('Email updated.');
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not update email.');
     } finally {
       setIsSaving(false);
     }
@@ -234,6 +284,24 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
             />
             <button className="save-button" type="submit" disabled={isSaving}>
               {isSaving ? 'Saving...' : 'Save username'}
+            </button>
+            {saveMessage && <p role="status">{saveMessage}</p>}
+          </form>
+          <form className="profile-username-form" onSubmit={handleEmailSubmit}>
+            <label htmlFor="profile-email">Email</label>
+            <input
+              id="profile-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              maxLength={254}
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              disabled={isSaving}
+            />
+            <button className="save-button" type="submit" disabled={isSaving}>
+              {isSaving ? 'Saving...' : 'Save email'}
             </button>
             {saveMessage && <p role="status">{saveMessage}</p>}
           </form>

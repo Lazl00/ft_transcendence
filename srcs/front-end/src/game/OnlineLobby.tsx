@@ -93,15 +93,17 @@ export default function OnlineLobby({ playerId, onResultSaved, onExit }: OnlineL
     };
 
     const names = match?.opponents.map((o) => o.username).join(' and ') ?? '';
+    const modeButtonClassName = '[font-family:inherit] flex min-w-40 flex-col items-center justify-center gap-4 rounded-xl border-0 bg-[#319490] px-8 py-6 text-base font-bold text-white cursor-pointer [transition:background-color_0.2s,transform_0.1s] hover:bg-[#3D804D] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
+    const backButtonClassName = '[font-family:inherit] mt-4 mb-8 h-auto w-auto rounded-xl border-0 bg-[#319490] px-8 py-4 text-base font-bold text-white cursor-pointer [transition:background-color_0.2s,transform_0.1s] hover:bg-[#3D804D] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
 
     return (
-        <div className="online-lobby">
-            {error && <p className="error" role="alert">{error}</p>}
+        <div className="flex flex-col items-center gap-4 p-4 text-center text-white [&_p]:m-0 [&_p]:text-base">
+            {error && <p className="text-[#ff6b6b]" role="alert">{error}</p>}
 
-            <div className="online-lobby-actions">
+            <div className="flex flex-wrap items-center justify-center gap-4">
                 {phase === 'idle' && (
-                    <button className="mode-button" type="button" onClick={search}>
-                        <i className="fa-solid fa-magnifying-glass"></i>
+                    <button className={modeButtonClassName} type="button" onClick={search}>
+                        <i className="fa-solid fa-magnifying-glass text-5xl"></i>
                         <span>Find an opponent</span>
                     </button>
                 )}
@@ -116,8 +118,8 @@ export default function OnlineLobby({ playerId, onResultSaved, onExit }: OnlineL
                         ) : (
                             <p>Searching for an opponent...</p>
                         )}
-                        <button className="mode-button" type="button" onClick={cancelSearch}>
-                            <i className="fa-solid fa-xmark"></i>
+                        <button className={modeButtonClassName} type="button" onClick={cancelSearch}>
+                            <i className="fa-solid fa-xmark text-5xl"></i>
                             <span>Cancel</span>
                         </button>
                     </>
@@ -139,14 +141,14 @@ export default function OnlineLobby({ playerId, onResultSaved, onExit }: OnlineL
                 </>
             )}
 
-            <div className="online-lobby-actions">
+            <div className="flex flex-wrap items-center justify-center gap-4">
                 {phase === 'over' && (
-                    <button className="mode-button" type="button" onClick={search}>
-                        <i className="fa-solid fa-rotate-right"></i>
+                    <button className={modeButtonClassName} type="button" onClick={search}>
+                        <i className="fa-solid fa-rotate-right text-5xl"></i>
                         <span>Play again</span>
                     </button>
                 )}
-                <button className="back-button" type="button" onClick={onExit}>
+                <button className={backButtonClassName} type="button" onClick={onExit}>
                     {phase === 'racing' ? 'Forfeit and leave' : 'Back'}
                 </button>
             </div>

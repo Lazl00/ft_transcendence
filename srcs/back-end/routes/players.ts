@@ -38,14 +38,14 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
     // GET all players profiles
     app.get('/players', async (req, reply) => {
         const { rows } = await app.pg.query(
-            'SELECT p.id, p.username, p.level, p.xp, p.money, p.wins, p.losses, p.winrate, p.avatar_path FROM players p');
+            'SELECT p.id, p.username, p.email, p.level, p.xp, p.money, p.wins, p.losses, p.winrate, p.avatar_path FROM players p');
         return (rows);
     });
 
     // GET single player profile
     app.get<{ Params: { id: number } }>('/players/:id', { schema: playerParamsSchema }, async (req, reply) => {
         const { rows } = await app.pg.query(
-            `SELECT id, username, level, xp, money, wins, losses, winrate, avatar_path,
+            `SELECT id, username, email, level, xp, money, wins, losses, winrate, avatar_path,
                 (SELECT name FROM shop_items WHERE shop_items.id = players.equipped_skin_id) AS skin_name
              FROM players WHERE id = $1`,
             [req.params.id]
@@ -58,21 +58,23 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
 
     // PATCH update player profile
     // Fields not sent in the body keep their current value
-    app.patch<{ Params: { id: number }, Body: { username?: string } }>(
+    app.patch<{ Params: { id: number }, Body: { username?: string, email?: string } }>(
         '/players/:id', { schema: updatePlayerProfileSchema }, async (req, reply) => {
         if (!isSelf(req, reply, req.params.id)) return reply;
         try {
             const { rows } = await app.pg.query(
-                `UPDATE players SET username = COALESCE($1, username) WHERE id = $2
-                 RETURNING id, username, level, xp, money, wins, losses, winrate, avatar_path`,
-                [req.body.username ?? null, req.params.id]
+                `UPDATE players
+                 SET username = COALESCE($1, username), email = COALESCE($2, email)
+                 WHERE id = $3
+                 RETURNING id, username, email, level, xp, money, wins, losses, winrate, avatar_path`,
+                [req.body.username ?? null, req.body.email ?? null, req.params.id]
             );
             if (rows.length === 0)
                 return (reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Player not found' }));
             return (rows[0]);
         } catch (err: any) {
             if (err.code === '23505')
-                return (reply.code(409).send({ statusCode: 409, error: 'Conflict', message: 'Username already taken' }));
+                return (reply.code(409).send({ statusCode: 409, error: 'Conflict', message: 'Username or email is already taken' }));
             throw err;
         }
     });
@@ -114,7 +116,7 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
 
                 const { rows: [player] } = await client.query(
                     `UPDATE players SET avatar_path = $1 WHERE id = $2
-                     RETURNING id, username, level, xp, money, wins, losses, winrate, avatar_path`,
+                     RETURNING id, username, email, level, xp, money, wins, losses, winrate, avatar_path`,
                     [UPLOAD_URL_PREFIX + filename, req.params.id]
                 );
                 return { player, oldPath: old.avatar_path as string };
@@ -151,7 +153,7 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
                 // DEFAULT resets avatar_path to the column default from initdb.sql
                 const { rows: [player] } = await client.query(
                     `UPDATE players SET avatar_path = DEFAULT WHERE id = $1
-                     RETURNING id, username, level, xp, money, wins, losses, winrate, avatar_path`,
+                     RETURNING id, username, email, level, xp, money, wins, losses, winrate, avatar_path`,
                     [req.params.id]
                 );
                 return { player, oldPath: old.avatar_path as string };

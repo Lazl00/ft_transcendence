@@ -1,0 +1,34 @@
+groups:
+  - name: monitoring_major_alerts
+    interval: 15s
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Cible {{ $labels.job }} hors ligne"
+          description: "Prometheus n'arrive plus à scraper {{ $labels.instance }} (job={{ $labels.job }}) depuis plus d'1 minute."
+
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL inaccessible"
+          description: "La métrique pg_up vaut 0 depuis plus d'1 minute."
+
+      - alert: BackendHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="backend",status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_requests_total{job="backend"}[5m])), 0.001)
+          > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Taux d'erreurs 5xx élevé sur le backend"
+          description: "Plus de 5% des requêtes Fastify renvoient un statut 5xx sur les 5 dernières minutes."

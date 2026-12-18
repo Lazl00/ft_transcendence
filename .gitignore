@@ -5,3 +5,5 @@ node_modules/
 *.key
 *.crt
 certs/
+backups/
+scripts/dt_test.txt

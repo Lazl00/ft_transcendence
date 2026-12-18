@@ -113,12 +113,42 @@ services:
     volumes:
       - prometheus-data:/prometheus
       - ./srcs/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./srcs/monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - ./srcs/monitoring/prometheus/web.yml:/etc/prometheus/web.yml:ro
       - ./srcs/monitoring/prometheus/certs/prometheus.key:/etc/prometheus/ssl/prometheus.key:ro
       - ./srcs/monitoring/prometheus/certs/prometheus.crt:/etc/prometheus/ssl/prometheus.crt:ro
     networks:
       - internal-network
-       
+      
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    container_name: postgres-exporter
+    profiles:
+      - "monitoring"
+    environment:
+      DATA_SOURCE_URI: "database-sql:5432/${DB_NAME}?sslmode=disable"
+      DATA_SOURCE_USER: ${DB_USER}
+      DATA_SOURCE_PASS: ${DB_PASSWORD}
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - internal-network
+    restart: unless-stopped
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.5.1
+    container_name: nginx-exporter
+    profiles:
+      - "monitoring"
+    command:
+      - "--nginx.scrape-uri=https://nginx/stub_status"
+      - "--no-nginx.ssl-verify"
+    networks:
+      - internal-network
+    depends_on:
+      - nginx
+
 
 volumes:
   postgresql_data:

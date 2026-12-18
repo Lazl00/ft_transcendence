@@ -9,6 +9,7 @@ interface InventoryItem {
   type: 'SKIN' | 'ANIMATION' | 'EMOTE' | 'BANNER';
   price: number;
   asset_path: string;
+  equipped: boolean;
 }
 
 function isInventoryItemList(value: unknown): value is InventoryItem[] {
@@ -25,6 +26,8 @@ function isInventoryItemList(value: unknown): value is InventoryItem[] {
     && typeof item.price === 'number'
     && 'asset_path' in item
     && typeof item.asset_path === 'string'
+    && 'equipped' in item
+    && typeof item.equipped === 'boolean'
   );
 }
 
@@ -36,7 +39,6 @@ function InventoryPage({ player }: InventoryPageProps) {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [equippingItemId, setEquippingItemId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -71,7 +73,6 @@ function InventoryPage({ player }: InventoryPageProps) {
 
   async function handleEquipSkin(item: InventoryItem) {
     setError(null);
-    setNotice(null);
     setEquippingItemId(item.id);
 
     try {
@@ -83,7 +84,10 @@ function InventoryPage({ player }: InventoryPageProps) {
       if (!response.ok) {
         throw new Error(`Could not equip skin (HTTP ${response.status}).`);
       }
-      setNotice(`${item.name} equipped.`);
+      setItems((currentItems) => currentItems.map((currentItem) => ({
+        ...currentItem,
+        equipped: currentItem.id === item.id,
+      })));
     } catch (equipError) {
       setError(equipError instanceof Error ? equipError.message : 'Could not equip skin.');
     } finally {
@@ -96,7 +100,6 @@ function InventoryPage({ player }: InventoryPageProps) {
       <h1 id="inventory-title">Inventory</h1>
       {isLoading && <p role="status">Loading inventory...</p>}
       {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
       {!isLoading && !error && items.length === 0 && <p>Your inventory is empty.</p>}
       {!isLoading && !error && items.length > 0 && (
         <div className="inventory-list">
@@ -113,10 +116,10 @@ function InventoryPage({ player }: InventoryPageProps) {
                   <button
                     className="inventory-card__equip"
                     type="button"
-                    disabled={equippingItemId !== null}
+                    disabled={item.equipped || equippingItemId !== null}
                     onClick={() => void handleEquipSkin(item)}
                   >
-                    {equippingItemId === item.id ? 'Equipping...' : 'Equip'}
+                    {item.equipped ? 'Equipped' : equippingItemId === item.id ? 'Equipping...' : 'Equip'}
                   </button>
                 )}
               </div>

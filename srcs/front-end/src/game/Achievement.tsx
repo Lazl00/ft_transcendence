@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
-import './Achievements.css';
 import type { PlayerSession } from './PlayerSession';
 
 
@@ -87,32 +86,33 @@ function Achievements({player}: ProfilePageProps) {
   }, [player.id]);
 
   const isLoading = loaded?.playerId !== player.id && loadError?.playerId !== player.id;
+  const containerClassName = 'flex flex-col items-center p-5 text-white';
 
   if (isLoading) {
-    return <div className="achievements-container">Loading achievements...</div>;
+    return <div className={containerClassName}>Loading achievements...</div>;
   }
 
   if (loadError?.playerId === player.id) {
-    return <div className="achievements-container">Error: {loadError.message}</div>;
+    return <div className={containerClassName}>Error: {loadError.message}</div>;
   }
 
   const achievements = loaded?.playerId === player.id ? loaded.achievements : [];
   const unlockedAchievementIds = loaded?.playerId === player.id ? loaded.unlockedAchievementIds : new Set<number>();
 
   return (
-    <div className="achievements-container">
-      <h1>Achievements</h1>
-      <ul className="achievements-list">
+    <div className={containerClassName}>
+      <h1 className="mb-5 text-[2em] font-bold">Achievements</h1>
+      <ul className="mx-0 grid w-[min(100%,900px)] list-none grid-cols-2 gap-4 p-0 max-[560px]:grid-cols-1">
         {achievements.map((achievement) => {
           const isUnlocked = unlockedAchievementIds.has(achievement.id);
           return (
             <li
               key={achievement.id}
-              className={`achievement-card${isUnlocked ? ' achievement-unlocked' : ''}`}
+              className={`flex min-w-0 flex-col gap-3 rounded-lg border border-[#53627d] bg-[#29344e] p-4 text-white${isUnlocked ? ' border-[#7ee787] text-[#7ee787]' : ''}`}
             >
-              <strong className="achievement-card__name">{achievement.name}</strong>
+              <strong className="[overflow-wrap:anywhere]">{achievement.name}</strong>
               <span>{achievement.unlock_condition}</span>
-              {isUnlocked && <span className="achievement-card__status">Unlocked</span>}
+              {isUnlocked && <span className="font-bold">Unlocked</span>}
             </li>
           );
         })}

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
-import './ShopPage.css';
 import type { PlayerSession } from './PlayerSession';
 
 interface ShopItem {
@@ -139,27 +138,34 @@ function ShopPage({ player, onPurchase }: ShopPageProps) {
   }
 
   return (
-    <div className="shop">
-      <h1 className="shop-title">Shop</h1>
+    <div className="flex w-full flex-col items-center gap-12 pb-20 text-white">
+      <h1 className="mb-4 text-[2rem]">Shop</h1>
       {isLoading && <p role="status">Loading skins...</p>}
       {error && <p role="alert">{error}</p>}
       {purchaseNotice && (
-        <p className={`shop-purchase-notice shop-purchase-notice--${purchaseNotice.type}`} role={purchaseNotice.type === 'error' ? 'alert' : 'status'}>
+        <p
+          className={`m-0 text-center ${purchaseNotice.type === 'success' ? 'text-[#3D804D]' : 'text-[#ff8080]'}`}
+          role={purchaseNotice.type === 'error' ? 'alert' : 'status'}
+        >
           {purchaseNotice.message}
         </p>
       )}
       {!isLoading && !error && items.length === 0 && <p>No skins available.</p>}
       {!isLoading && !error && items.length > 0 && (
-        <div className="costume-list">
+        <div className="grid w-[calc(100%-2rem)] max-w-[960px] grid-cols-2 gap-4 max-[640px]:grid-cols-1">
           {items.map((item) => (
-            <div key={item.id} className="costume-card">
-              <h3 className="costume-card__name">{item.name}</h3>
-              <div className="costume-card__image-container">
-                <img src={item.asset_path} alt={item.name} className="costume-card__image" />
-                <div className="costume-card__overlay">
-                  <p className="costume-card__price">${item.price.toFixed(2)}</p>
+            <div key={item.id} className="flex min-w-0 flex-col items-start gap-3 rounded-lg bg-[#39216b] p-4">
+              <h3 className="mb-3">{item.name}</h3>
+              <div className="grid w-full grid-cols-[minmax(32px,20%)_minmax(0,1fr)] items-start gap-4">
+                <img
+                  src={item.asset_path}
+                  alt={item.name}
+                  className="aspect-square w-full object-cover object-left"
+                />
+                <div className="flex flex-col gap-2 pl-8">
+                  <p className="self-end text-base font-bold text-[#ffb940]">${item.price.toFixed(2)}</p>
                   <button
-                    className="costume-card__buy-button"
+                    className="[font-family:inherit] self-end rounded border-0 bg-[#319490] px-4 py-2 text-[0.8rem] text-white cursor-pointer hover:bg-[#3D804D] active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={ownedItemIds.has(item.id) || buyingItemId !== null}
                     onClick={() => void purchaseItem(item)}
                   >

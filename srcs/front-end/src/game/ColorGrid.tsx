@@ -1,4 +1,3 @@
-import './ColorGrid.css';
 import { tileTextures } from './tileTextures';
 //import { map_gen } from "./map_gen/map_gen.js";
 
@@ -44,7 +43,7 @@ function ColorGrid({ map }: { map: GameMap }) {
     return (
         // The grid container with dynamic column count and responsive width
         <div
-            className="color-grid"
+            className="grid gap-0"
             style={{
                 gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
                 width: `min(100%, 90vw, 150vh)`,
@@ -54,7 +53,7 @@ function ColorGrid({ map }: { map: GameMap }) {
             {[...map].reverse().map((row, rowIndex) => row.map((tile, columnIndex) => (
                 <div
                     key={`${rowIndex}-${columnIndex}`}
-                    className="color-cell"
+                    className="aspect-square [background-size:100%_100%] [image-rendering:pixelated]"
                     style={{
                         backgroundColor: tileColors[tile],
                         backgroundImage: tileTextures[tile] ? `url(${tileTextures[tile]})` : undefined,

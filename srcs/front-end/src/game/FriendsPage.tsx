@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiFetch } from '../api';
 import { isChatMessage, type ChatMessage } from './ChatMessage';
 import type { PlayerSession } from './PlayerSession';
-import './FriendsPage.css';
 
 interface Friend {
   id: number;
@@ -309,20 +308,48 @@ function FriendsPage({
   const acceptedFriends = friends.filter((friend) => friend.invite_status === 'accepted');
   const incomingRequests = friends.filter((friend) => friend.invite_status === 'pending' && !friend.sent_by_me);
   const outgoingRequests = friends.filter((friend) => friend.invite_status === 'pending' && friend.sent_by_me);
+  const actionButtonClassName = 'px-[0.7rem] py-[0.55rem] text-white bg-[#319490] border-0 cursor-pointer [font:0.75rem_Arial,sans-serif] enabled:hover:bg-[#3D804D] disabled:opacity-[0.55] disabled:cursor-wait';
+  const removeButtonClassName = 'px-[0.55rem] py-[0.35rem] text-white bg-[#6b2e3b] border-0 cursor-pointer [font:0.75rem_Arial,sans-serif] enabled:hover:bg-[#3D804D] disabled:opacity-[0.55] disabled:cursor-wait';
+  const rowClassName = 'flex min-h-8 items-center gap-[0.4rem] [font:0.8rem_Arial,sans-serif]';
+  const panelClassName = 'min-w-0 border border-[#35415c] bg-[#182033] p-4';
+  const groupHeadingClassName = `text-[#8be69a] [font:0.9rem_'Press_Start_2P',monospace]`;
 
   return (
-    <section className="friends-page" aria-labelledby="friends-title">
-      <h2 id="friends-title">Friends and Chat</h2>
-      {error && <p className="friends-feedback friends-error" role="alert">{error}</p>}
-      {notice && <p className="friends-feedback" role="status">{notice}</p>}
-      <div className="friends-layout">
-        <aside className="friends-sidebar">
-          <form className="friend-search" onSubmit={handleSearch}>
-            <label htmlFor="friend-search">Find players</label>
-            <div className="friend-search-controls">
+    <section
+      className="w-[min(72rem,96vw)] text-white"
+      aria-labelledby="friends-title"
+    >
+      <h2
+        id="friends-title"
+        className="mb-5 text-center text-[1.5rem] tracking-[0] uppercase text-white"
+      >
+        Friends and Chat
+      </h2>
+      {error && (
+        <p
+          className="my-2 text-[0.75rem] [font-family:Arial,sans-serif] text-[#ff9a9a]"
+          role="alert"
+        >
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p
+          className="my-2 text-[0.75rem] [font-family:Arial,sans-serif] text-[#8be69a]"
+          role="status"
+        >
+          {notice}
+        </p>
+      )}
+      <div className="grid min-h-[30rem] grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.5fr)] gap-4 max-[700px]:grid-cols-[minmax(0,1fr)]">
+        <aside className={`${panelClassName} flex flex-col gap-5`}>
+          <form className="grid gap-[0.6rem] [font:0.8rem_Arial,sans-serif]" onSubmit={handleSearch}>
+            <label className={groupHeadingClassName} htmlFor="friend-search">Find players</label>
+            <div className="flex gap-[0.4rem]">
               <input
                 id="friend-search"
                 type="search"
+                className="min-w-0 flex-1 border border-[#4e5b79] bg-[#0b0d14] p-[0.65rem] text-white"
                 maxLength={32}
                 value={searchText}
                 onChange={(event) => {
@@ -331,19 +358,24 @@ function FriendsPage({
                 }}
                 placeholder="Search username"
               />
-              <button type="submit" disabled={isSearching || !searchText.trim()}>
+              <button
+                className={actionButtonClassName}
+                type="submit"
+                disabled={isSearching || !searchText.trim()}
+              >
                 {isSearching ? '...' : 'Search'}
               </button>
             </div>
           </form>
 
           {searchResults.length > 0 && (
-            <section className="friend-list-group" aria-label="Search results">
-              <h3>Players</h3>
+            <section className="grid gap-[0.6rem]" aria-label="Search results">
+              <h3 className={groupHeadingClassName}>Players</h3>
               {searchResults.map((result) => (
-                <div className="friend-row" key={result.id}>
-                  <span>{result.username}</span>
+                <div className={rowClassName} key={result.id}>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{result.username}</span>
                   <button
+                    className={actionButtonClassName}
                     type="button"
                     disabled={pendingAction === result.id}
                     onClick={() => void sendFriendRequest(result.id)}
@@ -355,18 +387,33 @@ function FriendsPage({
             </section>
           )}
           {hasSearched && searchResults.length === 0 && (
-            <p className="friend-search-empty" role="status">No players found.</p>
+            <p className="text-[0.75rem] text-[#c3c6d3] [font-family:Arial,sans-serif]" role="status">
+              No players found.
+            </p>
           )}
 
-          <section className="friend-list-group" aria-label="Friends">
-            <h3>Friends <span>{acceptedFriends.length}</span></h3>
-            {isLoadingFriends && <p>Loading friends...</p>}
-            {!isLoadingFriends && acceptedFriends.length === 0 && <p>No friends yet.</p>}
+          <section className="grid gap-[0.6rem]" aria-label="Friends">
+            <h3 className={groupHeadingClassName}>
+              Friends <span className="text-white">{acceptedFriends.length}</span>
+            </h3>
+            {isLoadingFriends && (
+              <p className="text-[0.75rem] text-[#c3c6d3] [font-family:Arial,sans-serif]">
+                Loading friends...
+              </p>
+            )}
+            {!isLoadingFriends && acceptedFriends.length === 0 && (
+              <p className="text-[0.75rem] text-[#c3c6d3] [font-family:Arial,sans-serif]">
+                No friends yet.
+              </p>
+            )}
             {acceptedFriends.map((friend) => (
-              <div className={`friend-row ${friend.is_online ? 'friend-row--online' : 'friend-row--offline'}`}key={friend.id}>
+              <div
+                className={`${rowClassName} border-l-[3px] ${friend.is_online ? 'border-[#3D804D]' : 'border-[#7b7b7c]'}`}
+                key={friend.id}
+              >
                 <button
                   type="button"
-                  className={`friend-select${selectedFriend?.id === friend.id ? ' is-selected' : ''}`}
+                  className={`min-w-0 flex-1 [overflow-wrap:anywhere] px-[0.55rem] py-[0.55rem] text-left text-white border-0 cursor-pointer [font:0.75rem_Arial,sans-serif] hover:enabled:bg-[#3D804D] disabled:opacity-[0.55] disabled:cursor-wait ${selectedFriend?.id === friend.id ? 'bg-[#34415d]' : 'bg-transparent'}`}
                   onClick={() => {
                     if (selectedFriendRef.current?.id !== friend.id) setMessages([]);
                     selectedFriendRef.current = friend;
@@ -376,7 +423,7 @@ function FriendsPage({
                   {friend.username}
                   {(unreadCounts.get(friend.id) ?? 0) > 0 && (
                     <span
-                      className="friend-unread-count"
+                      className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ef4444] px-1 text-white [font:0.7rem_Arial,sans-serif]"
                       aria-label={`${unreadCounts.get(friend.id)} unread messages`}
                     >
                       {unreadCounts.get(friend.id)}
@@ -385,7 +432,7 @@ function FriendsPage({
                 </button>
                 <button
                   type="button"
-                  className="friend-remove"
+                  className={removeButtonClassName}
                   disabled={pendingAction === friend.id}
                   aria-label={`Remove ${friend.username}`}
                   onClick={() => void handleFriendAction(friend.id, 'remove')}
@@ -396,13 +443,20 @@ function FriendsPage({
             ))}
           </section>
 
-          <section className="friend-list-group" aria-label="Incoming friend requests">
-            <h3>Requests <span>{incomingRequests.length}</span></h3>
-            {incomingRequests.length === 0 && <p>No incoming requests.</p>}
+          <section className="grid gap-[0.6rem]" aria-label="Incoming friend requests">
+            <h3 className={groupHeadingClassName}>
+              Requests <span className="text-white">{incomingRequests.length}</span>
+            </h3>
+            {incomingRequests.length === 0 && (
+              <p className="text-[0.75rem] text-[#c3c6d3] [font-family:Arial,sans-serif]">
+                No incoming requests.
+              </p>
+            )}
             {incomingRequests.map((friend) => (
-              <div className="friend-row" key={friend.id}>
-                <span>{friend.username}</span>
+              <div className={rowClassName} key={friend.id}>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{friend.username}</span>
                 <button
+                  className={actionButtonClassName}
                   type="button"
                   disabled={pendingAction === friend.id}
                   onClick={() => void handleFriendAction(friend.id, 'accept')}
@@ -411,7 +465,7 @@ function FriendsPage({
                 </button>
                 <button
                   type="button"
-                  className="friend-remove"
+                  className={removeButtonClassName}
                   disabled={pendingAction === friend.id}
                   aria-label={`Decline ${friend.username}'s request`}
                   onClick={() => void handleFriendAction(friend.id, 'remove')}
@@ -423,15 +477,15 @@ function FriendsPage({
           </section>
 
           {outgoingRequests.length > 0 && (
-            <section className="friend-list-group" aria-label="Sent friend requests">
-              <h3>Sent requests</h3>
+            <section className="grid gap-[0.6rem]" aria-label="Sent friend requests">
+              <h3 className={groupHeadingClassName}>Sent requests</h3>
               {outgoingRequests.map((friend) => (
-                <div className="friend-row" key={friend.id}>
-                  <span>{friend.username}</span>
-                  <span className="friend-pending">Pending</span>
+                <div className={rowClassName} key={friend.id}>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{friend.username}</span>
+                  <span className="text-[0.7rem] text-[#c3c6d3]">Pending</span>
                   <button
                     type="button"
-                    className="friend-remove"
+                    className={removeButtonClassName}
                     disabled={pendingAction === friend.id}
                     aria-label={`Cancel request to ${friend.username}`}
                     onClick={() => void handleFriendAction(friend.id, 'remove')}
@@ -444,37 +498,61 @@ function FriendsPage({
           )}
         </aside>
 
-        <section className="chat-panel" aria-label="Direct chat">
+        <section
+          className={`${panelClassName} flex min-h-[30rem] flex-col max-[700px]:min-h-96`}
+          aria-label="Direct chat"
+        >
           {selectedFriend ? (
             <>
-              <header className="chat-header">
-                <h3>{selectedFriend.username}</h3>
-                <span>Level {selectedFriend.level}</span>
+              <header className="flex items-center justify-between gap-4 border-b border-[#35415c] pb-[0.8rem] [font:0.8rem_Arial,sans-serif]">
+                <h3 className="[overflow-wrap:anywhere] [font:0.9rem_'Press_Start_2P',monospace]">
+                  {selectedFriend.username}
+                </h3>
+                <span className="text-[0.7rem] text-[#b7bac8]">Level {selectedFriend.level}</span>
               </header>
-              <div ref={chatMessagesRef} className="chat-messages" aria-live="polite">
-                {isLoadingMessages && <p className="chat-empty">Loading messages...</p>}
+              <div
+                ref={chatMessagesRef}
+                className="flex max-h-[26rem] flex-1 flex-col gap-[0.65rem] overflow-y-auto py-4 [font:0.85rem_Arial,sans-serif]"
+                aria-live="polite"
+              >
+                {isLoadingMessages && (
+                  <p className="m-auto text-center text-[0.8rem] text-[#c3c6d3] [font:0.8rem_Arial,sans-serif]">
+                    Loading messages...
+                  </p>
+                )}
                 {!isLoadingMessages && messages.length === 0 && (
-                  <p className="chat-empty">No messages yet. Say hello!</p>
+                  <p className="m-auto text-center text-[0.8rem] text-[#c3c6d3] [font:0.8rem_Arial,sans-serif]">
+                    No messages yet. Say hello!
+                  </p>
                 )}
                 {messages.map((message) => (
                   <article
-                    className={`chat-message${message.sender_id === player.id ? ' chat-message-own' : ''}`}
+                    className={`max-w-[85%] self-start bg-[#29344e] p-[0.65rem_0.8rem] [overflow-wrap:anywhere] ${message.sender_id === player.id ? 'self-end bg-[#344b37]' : ''}`}
                     key={message.id}
                   >
-                    <p>{message.body}</p>
-                    <time dateTime={message.sent_at}>
+                    <p className="whitespace-pre-wrap">{message.body}</p>
+                    <time className="mt-[0.35rem] block text-[0.7rem] text-[#b7bac8]" dateTime={message.sent_at}>
                       {new Date(message.sent_at).toLocaleString()}
                     </time>
                   </article>
                 ))}
                 {incomingTyping && incomingTyping.sender_id === selectedFriend.id && incomingTyping.is_typing && (
-                  <p className="chat-typing-indicator">{selectedFriend.username} is typing...</p>
+                  <p>{selectedFriend.username} is typing...</p>
                 )}
               </div>
-              <form className="chat-composer" onSubmit={handleSendMessage}>
-                <label className="visually-hidden" htmlFor="chat-message">Message</label>
+              <form
+                className="flex gap-2 border-t border-[#35415c] pt-[0.8rem] [font:0.8rem_Arial,sans-serif]"
+                onSubmit={handleSendMessage}
+              >
+                <label
+                  className="absolute h-px w-px overflow-hidden whitespace-nowrap [clip-path:inset(50%)] [clip:rect(0,0,0,0)]"
+                  htmlFor="chat-message"
+                >
+                  Message
+                </label>
                 <input
                   id="chat-message"
+                  className="min-w-0 flex-1 border border-[#4e5b79] bg-[#0b0d14] p-[0.65rem] text-white"
                   maxLength={2000}
                   value={messageText}
                   // onChange={(event) => setMessageText(event.target.value)}
@@ -507,13 +585,19 @@ function FriendsPage({
                   placeholder="Write a message..."
                   autoComplete="off"
                 />
-                <button type="submit" disabled={isSending || !messageText.trim()}>
+                <button
+                  className={actionButtonClassName}
+                  type="submit"
+                  disabled={isSending || !messageText.trim()}
+                >
                   {isSending ? '...' : 'Send'}
                 </button>
               </form>
             </>
           ) : (
-            <p className="chat-empty">Choose a friend to open your chat.</p>
+            <p className="m-auto text-center text-[0.8rem] text-[#c3c6d3] [font:0.8rem_Arial,sans-serif]">
+              Choose a friend to open your chat.
+            </p>
           )}
         </section>
       </div>

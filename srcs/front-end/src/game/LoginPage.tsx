@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { isPlayerSession, type PlayerSession } from './PlayerSession';
-import './LoginPage.css';
 
 interface LoginPageProps {
   onLogin: (player: PlayerSession) => void;
@@ -30,6 +29,8 @@ function LoginPage({ onLogin }: LoginPageProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isRegister = mode === 'register';
+  const submitButtonClassName = 'rounded-[6px] border-0 bg-[#319490] p-4 text-white cursor-pointer [font:inherit] enabled:hover:bg-[#3D804D] disabled:cursor-wait disabled:opacity-70';
+  const modeButtonClassName = 'rounded-[6px] border-0 bg-transparent p-4 text-[#b7bac8] cursor-pointer [font-family:Arial,sans-serif] text-[0.95rem] leading-[1.8] underline enabled:hover:bg-transparent enabled:hover:text-white disabled:cursor-wait disabled:opacity-70';
 
   function switchMode() {
     setMode(isRegister ? 'login' : 'register');
@@ -83,13 +84,22 @@ function LoginPage({ onLogin }: LoginPageProps) {
   }
 
   return (
-    <section className="login-page" aria-labelledby="login-title">
-      <h1 id="login-title">Pokipo</h1>
-      <form className="login-form" onSubmit={handleSubmit}>
+    <section
+      className="mx-auto mt-[15vh] flex w-[calc(100%-2rem)] max-w-lg flex-col items-center gap-8 text-center text-white font-['Press_Start_2P',_monospace]"
+      aria-labelledby="login-title"
+    >
+      <h1 id="login-title" className="text-[#53d463] uppercase text-[clamp(2.5rem,12vw,5rem)]">
+        Pokipo
+      </h1>
+      <form
+        className="flex w-full flex-col items-stretch gap-4 text-[0.8rem] leading-[1.8]"
+        onSubmit={handleSubmit}
+      >
         <label htmlFor="username">Username</label>
         <input
           id="username"
           name="username"
+          className="min-w-0 rounded-[6px] border-2 border-[#319490] bg-[#171a27] p-4 text-white [font:1rem_Arial,sans-serif] focus-visible:outline-2 focus-visible:outline-[#53d463] focus-visible:outline-offset-2"
           autoComplete="username"
           maxLength={32}
           required
@@ -102,6 +112,7 @@ function LoginPage({ onLogin }: LoginPageProps) {
           id="email"
           name="email"
           type="email"
+          className="min-w-0 rounded-[6px] border-2 border-[#319490] bg-[#171a27] p-4 text-white [font:1rem_Arial,sans-serif] focus-visible:outline-2 focus-visible:outline-[#53d463] focus-visible:outline-offset-2"
           autoComplete="email"
           maxLength={128}
           required
@@ -114,6 +125,7 @@ function LoginPage({ onLogin }: LoginPageProps) {
           id="password"
           name="password"
           type="password"
+          className="min-w-0 rounded-[6px] border-2 border-[#319490] bg-[#171a27] p-4 text-white [font:1rem_Arial,sans-serif] focus-visible:outline-2 focus-visible:outline-[#53d463] focus-visible:outline-offset-2"
           autoComplete={isRegister ? 'new-password' : 'current-password'}
           minLength={8}
           maxLength={72}
@@ -122,13 +134,22 @@ function LoginPage({ onLogin }: LoginPageProps) {
           onChange={(event) => setPassword(event.target.value)}
           disabled={isSubmitting}
         />
-        {error && <p className="login-error" role="alert">{error}</p>}
-        <button type="submit" disabled={isSubmitting}>
+        {error && (
+          <p className="text-[0.95rem] text-[#ff8e8e] [font-family:Arial,sans-serif]" role="alert">
+            {error}
+          </p>
+        )}
+        <button className={submitButtonClassName} type="submit" disabled={isSubmitting}>
           {isSubmitting
             ? (isRegister ? 'Creating account...' : 'Signing in...')
             : (isRegister ? 'Create account' : 'Play')}
         </button>
-        <button type="button" className="login-switch" onClick={switchMode} disabled={isSubmitting}>
+        <button
+          type="button"
+          className={modeButtonClassName}
+          onClick={switchMode}
+          disabled={isSubmitting}
+        >
           {isRegister ? 'Already have an account? Log in' : 'No account yet? Create one'}
         </button>
       </form>

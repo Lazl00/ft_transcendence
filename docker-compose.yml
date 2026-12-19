@@ -77,6 +77,8 @@ services:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD_USER}
     volumes:
       - grafana-data:/var/lib/grafana
+      - ./srcs/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./srcs/monitoring/grafana/dashboard_transcendence:/var/lib/grafana/dashboards:ro
       - ./srcs/monitoring/grafana/certs/grafana.key:/etc/grafana/ssl/grafana.key:ro
       - ./srcs/monitoring/grafana/certs/grafana.crt:/etc/grafana/ssl/grafana.crt:ro
       - ./srcs/monitoring/grafana/grafana.ini:/etc/grafana/grafana.ini:ro

@@ -5,4 +5,4 @@ providers:
     folder: "Monitoring"
     type: file
     options:
-      path: /etc/grafana/provisioning/dashboards
+      path: /etc/grafana/provisioning/dashboard_transcendence

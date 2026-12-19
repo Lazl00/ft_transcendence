@@ -99,6 +99,10 @@ function Achievements({player}: ProfilePageProps) {
   const achievements = loaded?.playerId === player.id ? loaded.achievements : [];
   const unlockedAchievementIds = loaded?.playerId === player.id ? loaded.unlockedAchievementIds : new Set<number>();
 
+  const baseCardClassName = 'flex min-w-0 flex-col gap-3 rounded-lg border p-4 bg-[#1D5F63]';
+  const lockedCardClassName = 'border-[#53627d] text-white';
+  const unlockedCardClassName = 'border-[#4AA864] text-[#4AA864]';
+
   return (
     <div className={containerClassName}>
       <h1 className="mb-5 text-[2em] font-bold">Achievements</h1>
@@ -108,7 +112,7 @@ function Achievements({player}: ProfilePageProps) {
           return (
             <li
               key={achievement.id}
-              className={`flex min-w-0 flex-col gap-3 rounded-lg border border-[#53627d] bg-[#29344e] p-4 text-white${isUnlocked ? ' border-[#7ee787] text-[#7ee787]' : ''}`}
+              className={`${baseCardClassName} ${isUnlocked ? unlockedCardClassName : lockedCardClassName}`}
             >
               <strong className="[overflow-wrap:anywhere]">{achievement.name}</strong>
               <span>{achievement.unlock_condition}</span>

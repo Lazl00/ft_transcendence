@@ -1,7 +1,8 @@
-  import { useEffect, useState } from 'react';
-  import { apiFetch } from '../api';
-  import type { Screen } from './PageTypes';
-  import type { PlayerSession } from './PlayerSession';
+import GameRules from './GameRules';
+import { useEffect, useState } from 'react';
+import { apiFetch } from '../api';
+import type { Screen } from './PageTypes';
+import type { PlayerSession } from './PlayerSession';
 
 interface HomeScreenProps {
   onSelectView: (view: Screen) => void;
@@ -12,20 +13,20 @@ interface HomeScreenProps {
   onLogout: () => void;
 }
 
-  interface PlayerBalance {
-    id: number;
-    money: number;
-    xp: number;
-  }
+interface PlayerBalance {
+  id: number;
+  money: number;
+  xp: number;
+}
 
-  function isPlayerBalance(value: unknown): value is PlayerBalance {
-    return typeof value === 'object'
-      && value !== null
-      && 'id' in value
-      && typeof value.id === 'number'
-      && 'money' in value
-      && typeof value.money === 'number';
-  }
+function isPlayerBalance(value: unknown): value is PlayerBalance {
+  return typeof value === 'object'
+    && value !== null
+    && 'id' in value
+    && typeof value.id === 'number'
+    && 'money' in value
+    && typeof value.money === 'number';
+}
 
 function MainMenuPage({
   onSelectView,
@@ -49,44 +50,44 @@ function MainMenuPage({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-    useEffect(() => {
-      const controller = new AbortController();
+  useEffect(() => {
+    const controller = new AbortController();
 
-      async function loadCoinCount() {
-        setIsLoadingCoins(true);
+    async function loadCoinCount() {
+      setIsLoadingCoins(true);
+      setCoinError(null);
+
+      try {
+        // Fetch by the logged-in player's ID instead of showing the first player's balance.
+        const response = await apiFetch(`/api/players/${player.id}`, { signal: controller.signal });
+
+        if (!response.ok) {
+          throw new Error(`Could not load player balance (HTTP ${response.status}).`);
+        }
+
+        const result: unknown = await response.json();
+        if (!isPlayerBalance(result) || result.id !== player.id) {
+          throw new Error('The server returned an unexpected player profile.');
+        }
+
         setCoinError(null);
-
-        try {
-          // Fetch by the logged-in player's ID instead of showing the first player's balance.
-          const response = await apiFetch(`/api/players/${player.id}`, { signal: controller.signal });
-
-          if (!response.ok) {
-            throw new Error(`Could not load player balance (HTTP ${response.status}).`);
-          }
-
-          const result: unknown = await response.json();
-          if (!isPlayerBalance(result) || result.id !== player.id) {
-            throw new Error('The server returned an unexpected player profile.');
-          }
-
-          setCoinError(null);
-          setCoinCount(result.money);
-          setExperienceError(null);
-          setExperience(result.xp);
-        } catch (loadError) {
-          if (controller.signal.aborted) return;
-          setCoinError(loadError instanceof Error ? loadError.message : 'Could not load player balance.');
-        } finally {
-          if (!controller.signal.aborted) {
-            setIsLoadingCoins(false);
-            setIsLoadingExperience(false);
-          }
+        setCoinCount(result.money);
+        setExperienceError(null);
+        setExperience(result.xp);
+      } catch (loadError) {
+        if (controller.signal.aborted) return;
+        setCoinError(loadError instanceof Error ? loadError.message : 'Could not load player balance.');
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingCoins(false);
+          setIsLoadingExperience(false);
         }
       }
+    }
 
-      void loadCoinCount();
-      return () => controller.abort();
-    }, [player.id, balanceRefreshKey]);
+    void loadCoinCount();
+    return () => controller.abort();
+  }, [player.id, balanceRefreshKey]);
 
   const menuButtonClassName = '[font-family:inherit] font-bold text-white bg-[#319490] border-0 cursor-pointer [transition:background-color_0.2s,transform_0.1s] hover:bg-[#26706d] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
   const navButtonClassName = (view: Screen) => `${menuButtonClassName} inline-flex w-20 items-center justify-center rounded-none p-4 text-5xl ${screen === view ? 'h-24 -mb-4' : 'h-20'}`;
@@ -137,6 +138,7 @@ function MainMenuPage({
             <i className="fa-solid fa-ranking-star"></i>
           </button>
         </div>
+
         {screen !== 'new-game' && !isSmallScreen && (
           <h1 className="m-0 text-center text-[5rem] leading-[1.4] tracking-[0] uppercase text-[#1d5f63]">
             <button className={titleButtonClassName} type="button" onClick={() => onSelectView('menu')}>
@@ -151,50 +153,51 @@ function MainMenuPage({
             </button>
           </p>
         )}
-        <div className="flex justify-end gap-[2px] max-[1535px]:grid max-[1535px]:grid-cols-[repeat(2,auto)]">
-          <div className="flex flex-col justify-center items-end gap-[0.35rem] px-3 text-[0.65rem] text-white [overflow-wrap:anywhere]">
-            <span>{player.username}</span>
-            <button
-              className="border-0 bg-transparent text-[#1f3b4d] cursor-pointer hover:text-white hover:underline [font:0.65rem_Arial,sans-serif]"
-              onClick={onLogout}
-            >
-              Log out
-            </button>
-          </div>
+        <div className="flex items-center justify-end gap-2 px-2">
           <button
-            className="cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
+            className="flex cursor-pointer items-center gap-3 rounded-xl border-0 bg-[#319490] py-2 pr-4 pl-2 text-left text-white [font-family:inherit] [transition:background-color_0.2s,transform_0.1s] hover:bg-[#26706d] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
             type="button"
             onClick={() => onSelectView('profile')}
             aria-label={`View ${player.username}'s profile`}
+            title="View profile"
           >
             <img
-              className="mt-2 mr-4 h-12 w-12 rounded-full object-cover max-[1535px]:mr-0"
+              className="h-14 w-14 rounded-full border-2 border-white/80 object-cover"
               src={player.avatar_path}
-              alt={`${player.username}'s avatar`}
+              alt=""
             />
+            <span className="flex flex-col gap-1">
+              <span className="text-sm font-bold [overflow-wrap:anywhere]">{player.username}</span>
+              <span className="flex items-center gap-3 text-xs">
+                <span aria-label={`${player.username}'s experience`}>
+                  <span className="font-bold text-[#d6f5f2]">
+                    {isLoadingExperience ? '...' : experience === null ? '—' : experience}
+                  </span>{' '}XP
+                </span>
+                <span className="flex items-center gap-1" aria-label={`${player.username}'s coins`}>
+                  <span className="font-bold text-[#f2a516]">
+                    {isLoadingCoins ? '...' : coinCount === null ? '—' : coinCount}
+                  </span>
+                  <img className="h-4 w-4" src="/imgs/money/money.png" alt="" />
+                </span>
+              </span>
+            </span>
           </button>
-          <p
-            className="mr-2 pt-4 text-[2.5rem] font-bold text-[#1d5f63] max-[1535px]:mr-0 max-[1535px]:pt-0"
-            aria-label={`${player.username}'s experience`}
+
+          <button
+            className="cursor-pointer rounded-lg border-0 bg-transparent p-3 text-[#1f3b4d] hover:text-white focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
+            type="button"
+            onClick={onLogout}
+            aria-label="Log out"
+            title="Log out"
           >
-            {isLoadingExperience ? '...' : experience === null ? '—' : experience}
-          </p>
-          <p className="mr-2 pt-4 text-[2.5rem] font-bold text-[#1d5f63] max-[1535px]:mr-0 max-[1535px]:pt-0">XP </p>
-          <p
-            className="mr-2 pt-4 text-[2.5rem] font-bold text-[#f2a516] max-[1535px]:mr-8 max-[1535px]:pt-0"
-            aria-label={`${player.username}'s coins`}
-          >
-            {isLoadingCoins ? '...' : coinCount === null ? '—' : coinCount}
-          </p>
-          <img
-            className="mt-2 mr-4 h-12 w-12 max-[1535px]:mr-0"
-            src="/imgs/money/money.png"
-            alt="Pokipo Logo"
-          />
+            <i className="fa-solid fa-right-from-bracket"></i>
+          </button>
         </div>
         {coinError && <p role="alert">{coinError}</p>}
         {experienceError && <p role="alert">{experienceError}</p>}
       </div>
+
       {screen === 'menu' && (
         <button
           className={`${menuButtonClassName} h-auto w-auto rounded-lg px-20 pt-8 pb-10 text-[5rem] [text-shadow:0_2px_10px_rgb(40,104,102)]`}
@@ -203,8 +206,9 @@ function MainMenuPage({
           <i className="fa-solid fa-play"></i>
         </button>
       )}
+      {screen === 'menu' && <GameRules />}
     </div>
-    );
-  };
+  );
+}
 
-  export default MainMenuPage;
+export default MainMenuPage;

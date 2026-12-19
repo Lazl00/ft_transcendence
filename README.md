@@ -125,8 +125,28 @@ The repository includes database backup and restore scripts:
 - `scripts/backup-db.sh`
 - `scripts/restore-db.sh`
 
-[Backup and restore instructions: To be completed.]
-
+# 0. État avant
+```bash
+docker compose exec db psql -U user -d dbname -c "SELECT COUNT(*) FROM users;"
+```
+# 1. Backup
+```bash
+docker compose exec -T db pg_dump -U user dbname > backups/backup_$(date +%F_%H%M).sql
+```
+# 2. Catastrophe simulée
+```bash
+docker compose exec db psql -U user -d postgres -c "DROP DATABASE dbname;"
+docker compose exec db psql -U user -d postgres -c "CREATE DATABASE dbname;"
+```
+# 3. Restauration
+```bash
+docker compose exec -T db psql -U user -d dbname < backups/backup_2026-12-19_2100.sql
+```
+# 4. Vérification
+```bash
+docker compose exec db psql -U user -d dbname -c "SELECT COUNT(*) FROM users;"
+curl -k https://localhost:8080/api/health
+```
 ## Resources
 
 ### Documentation
@@ -199,11 +219,9 @@ This workflow helped us keep the main branch stable while allowing everyone to w
 
 We wanted to finish the project before December 23rd so we could actually enjoy our winter break. That gave us a clear deadline and a good reason to stay focused.
 
-Our Project Manager helped organize everyone's workload and establish short-, mid- and long-term goals. This allowed us to keep track of our progress while working on different parts of the project in parallel.
+Our Project Manager helped organize everyone's workload and establish short, mid and long-term goals. This allowed us to keep track of our progress while working on different parts of the project in parallel.
 
 Thanks to this organization and our relatively straightforward workflow, we managed to avoid major integration issues and keep development moving forward.
-
-[Additional planning details: To be completed.]
 
 ## Technical Stack
 
@@ -516,7 +534,7 @@ The project includes a complex randomized map generation system designed to intr
 
 ## Individual Contributions
 
-###  Lcournoy) — Gameplay, Art Direction & Digital Art
+### Laslo (Lcournoy) — Gameplay, Art Direction & Digital Art
 
 - Gameplay development and mechanics.
 - Digital art and visual asset creation.
@@ -538,9 +556,7 @@ The project includes a complex randomized map generation system designed to intr
 
 **Challenges and solutions:**
 
-- I had previously never done any back-end parts in any project, so this was a new experience for me.
-- I had to familiarize with SQL, Querys, re learn a bit more about REST API but also try to understand typscript terrible syntax
-- The biggest challenge that i had was to create tables that made sense and doesn't end up in spaghetti relashionships
+[To be completed.]
 
 ### Esteban (Edrouet) — Database & Backend
 
@@ -551,7 +567,9 @@ The project includes a complex randomized map generation system designed to intr
 
 **Challenges and solutions:**
 
-[To be completed.]
+- I had previously never done any back-end parts in any project, so this was a new experience for me.
+- I had to familiarize with SQL, Querys, re learn a bit more about REST API but also try to understand typscript terrible syntax
+- The biggest challenge that i had was to create tables that made sense and doesn't end up in spaghetti relashionships
 
 ### Sydney (Storck) — Frontend & Visual Integration
 

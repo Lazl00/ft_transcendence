@@ -4,6 +4,7 @@ CREATE TABLE players (
     username VARCHAR(32) UNIQUE NOT NULL,
     email TEXT UNIQUE NOT NULL,
     level SMALLINT NOT NULL DEFAULT 1,
+    nextlevelXP INT NOT NULL DEFAULT 100,       
     xp INT NOT NULL DEFAULT 0,
     money INT NOT NULL DEFAULT 0 CHECK (MONEY >= 0),
     wins INT NOT NULL DEFAULT 0 CHECK (wins >= 0),

@@ -14,7 +14,7 @@ export type AchievementRow = {
 };
 
 export type MatchPlayerOutcome = {
-    id: number; xp: number; money: number; wins: number; losses: number; winrate: number;
+    id: number; xp: number; level: number; nextlevelXP: number; money: number; wins: number; losses: number; winrate: number;
     is_winner: boolean; xp_gained: number; money_gained: number; new_achievements: AchievementRow[];
 };
 
@@ -67,15 +67,19 @@ export async function closeMatch(
         const loss = (finished && !p.is_winner) || (status === 'ABANDONED' && p.left === true) ? 1 : 0;
         // The right side of SET reads the old row values, so the new totals are recomputed for winrate
         // GREATEST(..., 1) avoids a division by zero when the player has no games yet (winrate stays 0)
+        // Level up: when the new xp reaches nextlevelXP, the extra xp is kept and the next level costs 1.5x more
+        // (one level per match at most: the rewards must stay <= the starting nextlevelXP)
         const { rows: [player] } = await client.query(
             `UPDATE players SET
-                xp = xp + $1,
+                xp = CASE WHEN xp + $1 >= nextlevelXP THEN xp + $1 - nextlevelXP ELSE xp + $1 END,
+                level = CASE WHEN xp + $1 >= nextlevelXP THEN level + 1 ELSE level END,
+                nextlevelXP = CASE WHEN xp + $1 >= nextlevelXP THEN nextlevelXP * 1.5 ELSE nextlevelXP END,
                 money = money + $2,
                 wins = wins + $3,
                 losses = losses + $4,
                 winrate = (wins + $3)::float8 / GREATEST(wins + losses + $3 + $4, 1)
              WHERE id = $5
-             RETURNING id, xp, money, wins, losses, winrate`,
+             RETURNING id, xp, level, nextlevelXP AS "nextlevelXP", money, wins, losses, winrate`,
             [reward.xp, reward.money, win, loss, p.id]
         );
         // Unlock every achievement whose stat is now >= threshold

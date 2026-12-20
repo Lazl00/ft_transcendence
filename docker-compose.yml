@@ -7,6 +7,12 @@ services:
       dockerfile: monitoring/nginx/Dockerfile 
     container_name: nginx
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -k -fsS https://127.0.0.1/ > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
       - back-end
     ports:
@@ -41,6 +47,12 @@ services:
     build: ./srcs/back-end
     restart: unless-stopped
     container_name: back-end
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ > /dev/null 2>&1 || nc -z 127.0.0.1 3000 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     environment:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
@@ -60,6 +72,12 @@ services:
       - "monitoring"
     ports:
       - "3100:3100"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/ready | grep -q ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     volumes:
       - ./srcs/monitoring/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
       - loki-data:/loki
@@ -70,6 +88,12 @@ services:
   grafana:
     image: docker.io/grafana/grafana:13.3.1
     container_name: grafana
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-check-certificate -qO- https://127.0.0.1:3001/grafana/api/health > /dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     profiles:
       - "monitoring"
     environment:
@@ -91,6 +115,12 @@ services:
     restart: unless-stopped
     profiles:
       - "monitoring"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9080/ready > /dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     volumes:
       - ./srcs/monitoring/promtail/promtail-config.yaml:/etc/promtail/config.yaml:ro
       - promtail-data:/tmp
@@ -107,6 +137,12 @@ services:
     profiles:
       - "monitoring"
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-check-certificate -qO- https://127.0.0.1:9090/prometheus/-/healthy > /dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -125,6 +161,12 @@ services:
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:v0.16.0
     container_name: postgres-exporter
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9187/metrics > /dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     profiles:
       - "monitoring"
     environment:
@@ -141,6 +183,12 @@ services:
   nginx-exporter:
     image: nginx/nginx-prometheus-exporter:1.5.1
     container_name: nginx-exporter
+    healthcheck:
+      test: ["CMD", "/usr/bin/nginx-prometheus-exporter", "--version"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     profiles:
       - "monitoring"
     command:

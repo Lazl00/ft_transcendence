@@ -556,7 +556,10 @@ The project includes a complex randomized map generation system designed to intr
 
 **Challenges and solutions:**
 
-[To be completed.]
+Challenges and solutions:
+- I had never done any DevOps or monitoring before this project, so setting up the whole containerized infrastructure with Docker Compose, Prometheus, Grafana, Loki, and Promtail was completely new to me.
+- Getting all the services to communicate securely inside an internal network behind Nginx (with HTTPS, reverse proxy routing, and Prometheus sub-path prefixing) took quite a bit of debugging, especially to fix 404/502 errors and make sure `nginx-exporter` could properly scrape `/stub_status`.
+- Automating Grafana provisioning (datasources with a fixed UID and dashboards) so that everything works cleanly out of the box without "No data" or "Datasource not found" errors on a fresh volume was another big challenge, which I solved through careful volume mounting and configuration testing.
 
 ### Esteban (Edrouet) — Database & Backend
 

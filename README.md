@@ -179,7 +179,7 @@ AI-generated suggestions were reviewed and evaluated before being used. Keeping 
 |---|---|
 | Lazloo (Lcournoy) | Product Owner | Developer
 | Esteban (Edrouet) | Project Manager | Developer
-| Sydney (Storck) | Software Architect | Developer
+| Sidney (Storck) | Software Architect | Developer
 | Walid (Wailas) | Developer |
 | Malko (Mabaran) | Developer |
 
@@ -571,7 +571,7 @@ The project includes a complex randomized map generation system designed to intr
 - I had to familiarize with SQL, Querys, re learn a bit more about REST API but also try to understand typscript terrible syntax
 - The biggest challenge that i had was to create tables that made sense and doesn't end up in spaghetti relashionships
 
-### Sydney (Storck) — Frontend & Visual Integration
+### Sidney (Storck) — Frontend & Visual Integration
 
 - Frontend application development.
 - Definition and application of the game's artistic direction.

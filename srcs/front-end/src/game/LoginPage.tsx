@@ -41,11 +41,11 @@ function LoginPage({ onLogin }: LoginPageProps) {
     event.preventDefault();
     const trimmedUsername = username.trim();
     const trimmedEmail = email.trim();
-    if (!trimmedUsername) {
+    if (isRegister && !trimmedUsername) {
       setError('Enter a username to continue.');
       return;
     }
-    if (isRegister && !trimmedEmail) {
+    if (!trimmedEmail) {
       setError('Enter an email to continue.');
       return;
     }
@@ -61,7 +61,9 @@ function LoginPage({ onLogin }: LoginPageProps) {
       const response = await fetch(isRegister ? '/api/auth/register' : '/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: trimmedUsername, password, email: trimmedEmail }),
+        body: JSON.stringify(isRegister
+          ? { username: trimmedUsername, password, email: trimmedEmail }
+          : { email: trimmedEmail, password }),
       });
 
       if (!response.ok) {
@@ -95,35 +97,35 @@ function LoginPage({ onLogin }: LoginPageProps) {
         className="flex w-full flex-col items-stretch gap-4 text-[0.8rem] leading-[1.8]"
         onSubmit={handleSubmit}
       >
-        <label htmlFor="username">Username</label>
-        <input
-          id="username"
-          name="username"
-          className="min-w-0 rounded-[6px] border-2 border-[#319490] bg-[#171a27] p-4 text-white [font:1rem_Arial,sans-serif] focus-visible:outline-2 focus-visible:outline-[#53d463] focus-visible:outline-offset-2"
-          autoComplete="username"
-          maxLength={32}
-          required
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
-          disabled={isSubmitting}
-        />
         {isRegister && (
           <>
-            <label htmlFor="email">Email</label>
+            <label htmlFor="username">Username</label>
             <input
-              id="email"
-              name="email"
-              type="email"
+              id="username"
+              name="username"
               className="min-w-0 rounded-[6px] border-2 border-[#319490] bg-[#171a27] p-4 text-white [font:1rem_Arial,sans-serif] focus-visible:outline-2 focus-visible:outline-[#53d463] focus-visible:outline-offset-2"
-              autoComplete="email"
-              maxLength={128}
+              autoComplete="username"
+              maxLength={32}
               required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
               disabled={isSubmitting}
             />
-          </>
+        </>
         )}
+        <label htmlFor="email">Email</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          className="min-w-0 rounded-[6px] border-2 border-[#319490] bg-[#171a27] p-4 text-white [font:1rem_Arial,sans-serif] focus-visible:outline-2 focus-visible:outline-[#53d463] focus-visible:outline-offset-2"
+          autoComplete="email"
+          maxLength={128}
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          disabled={isSubmitting}
+        />
         <label htmlFor="password">Password</label>
         <input
           id="password"

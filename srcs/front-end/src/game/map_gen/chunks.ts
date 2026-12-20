@@ -476,8 +476,8 @@ export const END_CHUNKS: Chunk[] = [
         ..........
         ..PP.PP.F.
         GGGGGGGGGG
-		WWWWWWWWWW
-		WWWWWWWWWW
+		    WWWWWWWWWW
+		    WWWWWWWWWW
         WWWWWWWWWW
         WWWWWWWWWW
         WWWWWWWWWW
@@ -699,8 +699,8 @@ defineChunk('chimney_4', 10, [2, 3], `
         ..........
         ..........
         ..........
+        ..........
         .........G
-        .........W
         ..PPP.PPPW
         GGGGGGGGGW
         WWWWWWWWWW

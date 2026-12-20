@@ -582,7 +582,9 @@ The project includes a complex randomized map generation system designed to intr
 
 **Challenges and solutions:**
 
-[To be completed.]
+- The First challenge was to learn TypeScript on the project and how it can be supported by React to create interactable components.
+- The second challenge was to learn how to get or send data to/from the database that was usefull for the front-end, that was however much simpler than it could have been thanks to the efficient api.
+- Finally, doing the chat feature was the last challenge as it required SSE to handle the connection on top of everything, which was also new to me.
 
 ### Malko (Mabaran) — Map Generation
 

@@ -1,0 +1,31 @@
+	<!DOCTYPE html>
+	<html lang="en">
+	<head>
+	<meta charset="UTF-8" />
+	<title>Service Status</title>
+	<style>
+		body { font-family: sans-serif; background: #111; color: #eee; max-width: 600px; margin: 40px auto; }
+		.card { display: flex; justify-content: space-between; padding: 12px 16px; margin: 8px 0; background: #1e1e1e; border-radius: 6px; }
+		.UP { color: #4ade80; font-weight: bold; }
+		.DOWN { color: #f87171; font-weight: bold; }
+	</style>
+	</head>
+	<body>
+	<h1>System Status</h1>
+	<p id="updated">Loading...</p>
+	<div id="services"></div>
+	<script>
+		fetch('/status.json', { cache: 'no-store' })
+		.then(r => r.json())
+		.then(data => {
+			document.getElementById('updated').textContent = 'Last update: ' + data.updated_at;
+			document.getElementById('services').innerHTML = data.services
+			.map(s => `<div class="card"><span>${s.name}</span><span class="${s.status}">${s.status}</span></div>`)
+			.join('');
+		})
+		.catch(() => {
+			document.getElementById('updated').textContent = 'Failed to load status.json';
+		});
+	</script>
+	</body>
+	</html>

@@ -22,6 +22,8 @@ At its core, the application offers a real-time multiplayer experience, supporte
 - An in-game shop and cosmetic inventory.
 - Application monitoring and centralized log management.
 
+<img width="38" height="28" alt="metadev" src="https://github.com/user-attachments/assets/a13866de-cad9-48a4-978c-c18667dc738f" />
+
 ## Instructions
 
 ### Prerequisites

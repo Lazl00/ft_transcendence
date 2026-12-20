@@ -64,16 +64,18 @@ const shopRoutes: FastifyPluginAsync = async (app) => {
     // GET user items/inventory
     app.get<{ Params: { id: number } }>('/players/:id/inventory', { schema: playerParamsSchema }, async (req, reply) => {
 
-        const player = await app.pg.query('SELECT 1 FROM players WHERE id = $1', [req.params.id]);
+        const player = await app.pg.query('SELECT equipped_skin_id FROM players WHERE id = $1', [req.params.id]);
         if (player.rows.length === 0) {
             return (reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Player not found' }));
         }
 
         const { rows } = await app.pg.query(
-            `SELECT si.id, si.name, si.type, si.price, si.asset_path, pi.acquired_at FROM players_items pi
+            `SELECT si.id, si.name, si.type, si.price, si.asset_path, pi.acquired_at,
+                    si.id = $2 AS equipped
+             FROM players_items pi
             JOIN shop_items si ON si.id = pi.item_id WHERE pi.player_id = $1
             ORDER BY pi.acquired_at DESC`,
-            [req.params.id]
+            [req.params.id, player.rows[0].equipped_skin_id]
         );
 
         return (rows);

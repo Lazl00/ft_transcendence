@@ -13,6 +13,7 @@ import matchesRoutes from "./routes/matches";
 import chatRoutes from "./routes/chat";
 import leaderboardRoutes from "./routes/leaderboard";
 import onlineRoutes from "./routes/online";
+import { registerMetrics } from "./metrics";
 
 // Initiate a Fastify instance
 const app: FastifyInstance = Fastify({
@@ -25,7 +26,7 @@ const app: FastifyInstance = Fastify({
 
 // Rate limiting first, so it applies to every route registered after it
 app.register(rateLimit, {
-    max: 100,
+    max: 600,
     timeWindow: '1 minute'
 });
 
@@ -33,6 +34,7 @@ app.register(rateLimit, {
 registerDb(app);
 registerUploads(app);
 registerAuth(app);
+registerMetrics(app);
 
 // WebSocket support for the online races. maxPayload: our messages are < 200 bytes,
 // anything bigger is refused by the library before it reaches the handlers

@@ -35,15 +35,34 @@ export default function Game({ playerId, onResultSaved, mode, seed, net, opponen
             return;
         }
  
+        
+
         const game = new Phaser.Game({
-            type: Phaser.CANVAS, // Élimine tous les warnings WebGL
+            type: Phaser.CANVAS,
             width: 800,
             height: 500,
             parent: gameRef.current,
-            audio: {
-                disableWebAudio: true // Élimine le warning "AudioContext n'a pas pu démarrer" (ou mettez noAudio: true si vous n'avez pas de son)
+
+            scale: {
+                mode: Phaser.Scale.NONE
             },
-            scene: [createPlayerGameScene(playerId, () => onResultSavedRef.current(), { mode, seed, net, opponent })],
+
+            pixelArt: true,
+            roundPixels: true,
+            antialias: false,
+
+            audio: {
+                noAudio: true
+            },
+
+            scene: [
+                createPlayerGameScene(
+                    playerId,
+                    () => onResultSavedRef.current(),
+                    { mode, seed, net, opponent }
+                )
+            ],
+
             physics: {
                 default: 'arcade',
                 arcade: {
@@ -52,6 +71,7 @@ export default function Game({ playerId, onResultSaved, mode, seed, net, opponen
                 }
             }
         });
+
  
         return () => {
             game.destroy(true);

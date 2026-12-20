@@ -2,7 +2,9 @@
 CREATE TABLE players (
     id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     username VARCHAR(32) UNIQUE NOT NULL,
+    email TEXT UNIQUE NOT NULL,
     level SMALLINT NOT NULL DEFAULT 1,
+    nextlevelXP INT NOT NULL DEFAULT 100,       
     xp INT NOT NULL DEFAULT 0,
     money INT NOT NULL DEFAULT 0 CHECK (MONEY >= 0),
     wins INT NOT NULL DEFAULT 0 CHECK (wins >= 0),
@@ -74,14 +76,10 @@ CREATE TABLE shop_items (
     id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(64) NOT NULL UNIQUE,
     type VARCHAR(16) NOT NULL
-        CHECK (type IN ('SKIN', 'ANIMATION', 'EMOTE', 'BANNER')),
+        CHECK (type = 'SKIN'),
     price INT NOT NULL CHECK (price >= 0),
     asset_path VARCHAR(255) NOT NULL
 );
-
--- players is created before shop_items, so its link to the equipped skin is added here
--- Deleting the item from the shop puts the player back on the default skin
-ALTER TABLE players ADD FOREIGN KEY (equipped_skin_id) REFERENCES shop_items(id) ON DELETE SET NULL;
 
 -- Ownership: which player owns which item (many-to-many)
 -- The PK (player_id, item_id) prevents buying the same item twice
@@ -92,6 +90,11 @@ CREATE TABLE players_items (
     acquired_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (player_id, item_id)
 );
+
+ALTER TABLE players
+    ADD FOREIGN KEY (id, equipped_skin_id)
+    REFERENCES players_items (player_id, item_id)
+    ON DELETE SET NULL (equipped_skin_id);
 
 -- PK is sorted by player_id; this index makes "who owns item Y" fast
 CREATE INDEX player_items_item_id ON players_items (item_id);

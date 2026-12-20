@@ -1,5 +1,5 @@
 import { FastifyPluginAsync } from "fastify";
-import { chatParamsSchema, sendMessageSchema } from "../schemas/social";
+import { chatParamsSchema, sendMessageSchema, typingSchema } from "../schemas/social";
 import {
     addSocialEventListener,
     publishSocialEvent,
@@ -27,6 +27,24 @@ function publishMessage(playerId: number, message: ChatMessage) {
 }
 
 const chatRoutes: FastifyPluginAsync = async (app) => {
+    const publishPresenceToFriends = async (playerId: number, is_online: boolean) => {
+        const { rows } = await app.pg.query(
+            `SELECT CASE WHEN player1 = $1 THEN player2 ELSE player1 END AS friend_id
+             FROM friendlist
+             WHERE invite_status = 'accepted'
+               AND (player1 = $1 OR player2 = $1)`,
+            [playerId]
+        );
+
+        for (const { friend_id } of rows) {
+            publishSocialEvent(friend_id, {
+                type: 'presence',
+                player_id: playerId,
+                is_online,
+            });
+        }
+    };
+
     app.get('/chat/events', async (req, reply) => {
         const playerId = req.playerId;
         if (playerId === null) return reply.code(401).send();
@@ -41,7 +59,7 @@ const chatRoutes: FastifyPluginAsync = async (app) => {
         });
         connection.write(': connected\n\n');
 
-        addSocialEventListener(playerId, connection);
+        const becameOnline = addSocialEventListener(playerId, connection);
 
         const heartbeat = setInterval(() => {
             if (!connection.destroyed && !connection.write(': keep-alive\n\n')) connection.destroy();
@@ -49,8 +67,18 @@ const chatRoutes: FastifyPluginAsync = async (app) => {
 
         connection.on('close', () => {
             clearInterval(heartbeat);
-            removeSocialEventListener(playerId, connection);
+            if (removeSocialEventListener(playerId, connection)) {
+                void publishPresenceToFriends(playerId, false).catch((error) => {
+                    req.log.error(error, 'Could not publish offline status');
+                });
+            }
         });
+
+        if (becameOnline) {
+            void publishPresenceToFriends(playerId, true).catch((error) => {
+                req.log.error(error, 'Could not publish online status');
+            });
+        }
     });
 
     app.get<{ Params: { friendId: number } }>(
@@ -79,7 +107,41 @@ const chatRoutes: FastifyPluginAsync = async (app) => {
                  ORDER BY id ASC`,
                 [playerId, friendId]
             );
+
             return rows;
+        }
+    );
+
+    app.post<{ Params: { friendId: number }; Body: { isTyping: boolean } }>(
+        '/chat/:friendId/typing',
+        { schema: typingSchema },
+        async (req, reply) => {
+            const playerId = req.playerId;
+            const friendId = req.params.friendId;
+        
+            const { rows: [friendship] } = await app.pg.query(
+                `SELECT 1 FROM friendlist
+                 WHERE invite_status = 'accepted'
+                   AND ((player1 = $1 AND player2 = $2) OR (player1 = $2 AND player2 = $1))`,
+                [playerId, friendId]
+            );
+        
+            if (!friendship) {
+                return reply.code(403).send({
+                    statusCode: 403,
+                    error: 'Forbidden',
+                    message: 'Chat is available to accepted friends only',
+                });
+            }
+        
+            publishSocialEvent(friendId, {
+                type: 'typing',
+                sender_id: playerId,
+                recipient_id: friendId,
+                is_typing: req.body.isTyping,
+            });
+        
+            return reply.code(204).send();
         }
     );
 

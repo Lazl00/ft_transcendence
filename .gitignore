@@ -2,3 +2,8 @@
 srcs/back-end/avatars/uploads/
 srcs/back-end/postgresql/seed/test_data.sql
 node_modules/
+*.key
+*.crt
+certs/
+backups/
+scripts/dt_test.txt

@@ -1,5 +1,5 @@
 import { FastifyPluginAsync, FastifyReply } from "fastify";
-import { credentialsSchema } from "../schemas/auth";
+import { credentialsSchema, registerSchema } from "../schemas/auth";
 import {
     SESSION_COOKIE, SESSION_COOKIE_OPTIONS,
     hashPassword, verifyPassword, verifyDummyPassword,
@@ -7,10 +7,11 @@ import {
 } from "../utils/auth";
 
 type Credentials = { Body: { username: string, password: string } };
+type Registration = { Body: { username: string, email: string, password: string } };
 // The pool (app.pg) or a transaction client: anything that can run a query
 type Queryable = { query: (text: string, values?: unknown[]) => Promise<unknown> };
 
-const PLAYER_COLUMNS = 'id, username, level, xp, money, wins, losses, winrate, avatar_path';
+const PLAYER_COLUMNS = 'id, username, email, level, xp, money, wins, losses, winrate, avatar_path';
 
 // Register, login, logout and current player
 const authRoutes: FastifyPluginAsync = async (app) => {
@@ -28,17 +29,25 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     // POST create an account and log in
     // The player, their credentials and their session are created in one transaction:
     // if any step fails, nothing is kept
-    app.post<Credentials>('/auth/register', { schema: credentialsSchema, config: { public: true } }, async (req, reply) => {
+    app.post<Registration>('/auth/register', { schema: registerSchema, config: { public: true } }, async (req, reply) => {
         const passwordHash = await hashPassword(req.body.password);
         try {
             const player = await app.pg.transact(async (client) => {
                 const { rows: [player] } = await client.query(
-                    `INSERT INTO players (username) VALUES ($1) RETURNING ${PLAYER_COLUMNS}`,
-                    [req.body.username]
+                    `INSERT INTO players (username, email) VALUES ($1, $2) RETURNING ${PLAYER_COLUMNS}`,
+                    [req.body.username, req.body.email]
                 );
                 await client.query(
                     'INSERT INTO player_credentials (player_id, password_hash) VALUES ($1, $2)',
                     [player.id, passwordHash]
+                );
+                await client.query(
+                    'INSERT INTO players_items (player_id, item_id) VALUES ($1, 1)',
+                    [player.id]
+                );
+                await client.query(
+                    'UPDATE players SET equipped_skin_id = 1 WHERE id = $1',
+                    [player.id]
                 );
                 await startSession(client, reply, player.id);
                 return player;
@@ -46,7 +55,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
             return reply.code(201).send(player);
         } catch (err: any) {
             if (err.code === '23505')
-                return reply.code(409).send({ statusCode: 409, error: 'Conflict', message: 'Username already taken' });
+                return reply.code(409).send({ statusCode: 409, error: 'Conflict', message: 'Username or email is already taken' });
             throw err;
         }
     });

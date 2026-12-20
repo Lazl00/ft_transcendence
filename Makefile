@@ -1,10 +1,12 @@
 COMPOSE = docker compose
 MONITORING_CONTAINER = --profile monitoring
-DB_NAME = database-sql
 
 .PHONY: all up down re build logs clean mon mon-up mon-down mon-re mon-logs mon-clean
 
-all: up
+all: certs up
+
+certs:
+	@./scripts/generate-certs.sh
 
 up:
 	$(COMPOSE) up -d --build
@@ -31,7 +33,7 @@ fclean:
 
 mon : mon-up
 
-mon-up:
+mon-up: certs
 	$(COMPOSE) $(MONITORING_CONTAINER) up -d --build
 
 mon-down:

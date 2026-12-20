@@ -19,4 +19,6 @@ INSERT INTO shop_items (name, type, price, asset_path) VALUES
     ('Toxyc', 'SKIN', 1530, '/player/Toxyc/idle.png'),
     ('Sepia', 'SKIN', 1881, '/player/Sepia/idle.png'),
     ('Noir', 'SKIN', 2500, '/player/Noir/idle.png'),
+    ('Metadev', 'SKIN', 10000, '/player/Metadev/idle.png'),
+    ('Croquis', 'SKIN', 10000, '/player/Croquis/idle.png'),
     ('Or Rose', 'SKIN', 10000, '/player/Or Rose/idle.png');

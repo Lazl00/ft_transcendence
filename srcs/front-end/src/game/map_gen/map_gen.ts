@@ -8,7 +8,7 @@ import {
 
 // Nombre de chunks du milieu entre le départ et l'arrivée.
 // AJUSTABLE : largeur totale de la map = (MIDDLE_COUNT + 2) * CHUNK_W + 2 cellules.
-const MIDDLE_COUNT = 4;
+const MIDDLE_COUNT = 8;
 
 //checkAllChunks();   // lève une erreur claire si un chunk est mal écrit
 

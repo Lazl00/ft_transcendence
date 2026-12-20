@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>503 - Service indisponible</title>
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: #283963; color: #e2e8f0;
+    font-family: system-ui, sans-serif; text-align: center;
+  }
+  .mascot {
+    width: clamp(250px, 45vw, 500px);
+    height: auto;
+    margin-bottom: 1rem;
+    animation: float 3s ease-in-out infinite;
+  }
+  .code {
+    font-size: clamp(5rem, 20vw, 10rem);
+    font-weight: 800;
+    background: linear-gradient(90deg, #38bdf8, #a78bfa, #38bdf8);
+    background-size: 200% auto;
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+    animation: shine 3s linear infinite, float 3s ease-in-out infinite;
+  }
+  p { margin: 1rem 0 2rem; color: #94a3b8; animation: fade 1s ease both; }
+  a {
+    padding: .7rem 1.5rem; border-radius: 999px;
+    background: #b6570e; color: #283963;
+    text-decoration: none; font-weight: 600;
+    transition: transform .2s, box-shadow .2s;
+  }
+  a:hover { transform: translateY(-3px); box-shadow: 0 8px 20px #38bdf855; }
+
+  @keyframes shine { to { background-position: 200% center; } }
+  @keyframes float { 50% { transform: translateY(-15px); } }
+  @keyframes fade  { from { opacity: 0; transform: translateY(10px); } }
+</style>
+</head>
+<body>
+  <img class="mascot" src="/errors/503.png" alt="Personnage malade">
+  <div class="code">503</div>
+  <p>Monitoring failed.</p>
+  <a href="/">Retour à l'accueil</a>
+</body>
+</html>

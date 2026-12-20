@@ -1,6 +1,12 @@
 import Phaser from 'phaser';
 import { apiFetch } from '../api';
 import { tileTextures } from './tileTextures';
+import spikeImage from '../assets/tiles/spike.png';
+import exitImage from '../assets/tiles/exit.png';
+import platformCenterImage from '../assets/tiles/platform-center.png';
+import platformShortImage from '../assets/tiles/platform-short.png';
+import platformRightImage from '../assets/tiles/platform-right.png';
+import platformLeftImage from '../assets/tiles/platform-left.png';
 import { getVariant, pickTexture } from './tileVariants';
 import { map_gen } from './map_gen/map_gen.js';
 import { keepRunningWhenHidden } from './online/keepRunning';
@@ -8,7 +14,7 @@ import type { GameMap } from './ColorGrid.js';
 import PlayerAnimator from './PlayerAnimator';
 import OnlineRace from './online/OnlineRace';
 import type OnlineClient from './online/OnlineClient';
-import type { OpponentInfo, PositionUpdate } from './online/protocol';
+import type { OpponentInfo, PositionUpdate } from './online/protocol'; 'assets/tiles/platform-short.png'
  
 /* ========================================================================== */
 /*  CONSTANTES                                                                */
@@ -25,7 +31,6 @@ const PLAYER_HEIGHT = 42;
 // Plateformes traversables par le bas. Cellule 'T' de la matrice.
 const ONE_WAY = 'T';
 const ONE_WAY_THICKNESS = 14;       // px, fine bande en haut de la cellule
-const ONE_WAY_COLOR = 0x8888aa;     // couleur de secours tant qu'il n'y a pas de texture
 
 // Hitbox des piques, plus petite que le dessin pour rester "fair".
 // AJUSTABLE : augmente SPIKE_INSET / SPIKE_TIP_MARGIN pour rendre les piques plus clémentes.
@@ -343,8 +348,15 @@ export default class GameScene extends Phaser.Scene
  
     preload()
     {
+        this.load.image('background', '/imgs/background.png');
+        this.load.image('spike', spikeImage);
         this.load.image('konami', 'terces.png');
         this.load.audio('konamiSound', 'terces.wav');
+        this.load.image('platform_center', platformCenterImage);
+        this.load.image('platform_short', platformShortImage);
+        this.load.image('platform_right', platformRightImage);
+        this.load.image('platform_left', platformLeftImage);
+        this.load.image('exit', exitImage);
         PlayerAnimator.preload(this);
         for (const [key, url] of Object.entries(tileTextures))
             this.load.image(key, url);
@@ -365,7 +377,14 @@ export default class GameScene extends Phaser.Scene
  
         this.physics.world.setBounds(0, 0, worldWidth, worldHeight);
         this.physics.world.TILE_BIAS = 32;
-        this.cameras.main.setBackgroundColor('#171923');
+        this.add.image(
+            worldWidth / 2,
+            worldHeight / 2,
+            'background'
+        )
+
+        .setDisplaySize(worldWidth, worldHeight)
+        .setDepth(-10);
  
         this.oneWayPlatforms = this.physics.add.staticGroup();   // avant buildLevel
         this.hazards = [];
@@ -433,11 +452,22 @@ export default class GameScene extends Phaser.Scene
             });
         }
  
-        // Caméra : suit le joueur sur les 2 axes (la map est plus haute que l'écran)
-        // AJUSTABLE : 0.08 = fluidité du suivi (1 = rigide, plus petit = plus de retard)
+        // Camera
         this.cameras.main.setBounds(0, 0, worldWidth, worldHeight);
+
+        // Dézoom
+        this.cameras.main.setZoom(0.85);
+
+        // Position initiale
         this.cameras.main.centerOn(this.startX, this.startY);
-        this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+
+        // Suivi plus fluide et plus lent
+        this.cameras.main.startFollow(
+            this.player,
+            true,
+            0.035,
+            0.035
+        );
  
         this.createTimerText();
         this.setupControls();
@@ -930,10 +960,11 @@ export default class GameScene extends Phaser.Scene
                     // La zone couvre la cellule F et celle du dessus
                     const x = cellLeft(c) + TILE / 2;
                     const y = cellTop(r + 1, rows) + TILE;
- 
-                    // Marqueur visuel (AJUSTABLE : à remplacer par un sprite de drapeau)
-                    this.add.rectangle(x, y, TILE, TILE * 2, 0x55ff88, 0.3);
- 
+
+                    // Sprite de sortie, posé sur le bas de la cellule F, à l'échelle de la zone (1 x 2 cellules)
+                    const exit = this.add.image(x, cellTop(r, rows) + TILE, 'exit').setOrigin(0.5, 1);
+                    exit.setScale(Math.min(TILE / exit.width, (TILE * 2) / exit.height));
+
                     this.finishLine = this.add.zone(x, y, TILE, TILE * 2);
                     this.physics.add.existing(this.finishLine, true);
                 }
@@ -964,7 +995,7 @@ export default class GameScene extends Phaser.Scene
  
                 if (key)
                 {
-                    this.add.image(x, y, key).setDisplaySize(TILE, TILE);
+                    this.add.image(x, y, key).setDisplaySize(TILE + 2, TILE + 2);
                 }
                 else
                 {
@@ -1037,11 +1068,35 @@ export default class GameScene extends Phaser.Scene
                 const x = cellLeft(c) + w / 2;
                 const y = cellTop(r, rows) + ONE_WAY_THICKNESS / 2;
 
-                // Visuel + physique sur le même rectangle
-                const block = this.add.rectangle(x, y, w, ONE_WAY_THICKNESS, ONE_WAY_COLOR);
+                // Physique : on conserve le rectangle de collision
+                const block = this.add.rectangle(x, y, w, ONE_WAY_THICKNESS, 0x000000, 0);
                 this.physics.add.existing(block, true);
                 this.oneWayPlatforms.add(block);
 
+                // Visuel : autotiling horizontal
+                for (let i = 0; i < width; i++)
+                {
+                    const tileX = cellLeft(c + i) + TILE / 2;
+
+                    const hasLeft = i > 0;
+                    const hasRight = i < width - 1;
+
+                    let texture: string;
+                    let flipX = false;
+
+                    if (!hasLeft && !hasRight)
+                        texture = 'platform_short';
+                    else if (!hasLeft)
+                        texture = 'platform_left';
+                    else if (!hasRight)
+                        texture = 'platform_right';
+                    else
+                        texture = 'platform_center';
+
+                    this.add.image(tileX, cellTop(r, rows) + TILE / 2, texture)
+                        .setDisplaySize(TILE, TILE)
+                        .setFlipX(flipX);
+                }
                 c += width;
             }
         }
@@ -1051,11 +1106,7 @@ export default class GameScene extends Phaser.Scene
     {
         const rows = map.length;
         const cols = map[0].length;
- 
-        // Dessin : 2 dents par cellule (AJUSTABLE : à remplacer par un sprite)
-        const spikes = this.add.graphics();
-        spikes.fillStyle(0xff5555, 1);
- 
+
         for (let r = 0; r < rows; r++)
         {
             for (let c = 0; c < cols; c++)
@@ -1064,30 +1115,42 @@ export default class GameScene extends Phaser.Scene
                 {
                     continue;
                 }
- 
-                const left = cellLeft(c);
-                const top = cellTop(r, rows);
-                const half = TILE / 2;
- 
-                for (let k = 0; k < 2; k++)
+
+                const x = cellLeft(c) + TILE / 2;
+                const y = cellTop(r, rows) + TILE / 2;
+
+                let rotation = 0;
+
+                if (r > 0 && (map[r - 1][c] === 'G' || map[r - 1][c] === 'W' || map[r - 1][c] === 'R'))
                 {
-                    spikes.fillTriangle(
-                        left + k * half, top + TILE,
-                        left + (k + 1) * half, top + TILE,
-                        left + k * half + half / 2, top + 4
-                    );
+                    rotation = 0;
                 }
+                else if (r < rows - 1 && (map[r + 1][c] === 'G' || map[r + 1][c] === 'W' || map[r + 1][c] === 'R'))
+                {
+                    rotation = Math.PI;
+                }
+                else if (c > 0 && (map[r][c - 1] === 'G' || map[r][c - 1] === 'W' || map[r][c - 1] === 'R'))
+                {
+                    rotation = Math.PI / 2;
+                }
+                else if (c < cols - 1 && (map[r][c + 1] === 'G' || map[r][c + 1] === 'W' || map[r][c + 1] === 'R'))
+                {
+                    rotation = -Math.PI / 2;
+                }
+
+                this.add.image(x, y, 'spike')
+                    .setDisplaySize(TILE + 5, TILE + 5)
+                    .setRotation(rotation);
             }
         }
- 
-        // Hitboxes : un peu plus petites que le dessin
+
         for (const rect of mergeCells(map, (cell) => cell === 'P'))
         {
             const w = rect.width * TILE - SPIKE_INSET * 2;
             const h = rect.height * TILE - SPIKE_TIP_MARGIN;
             const x = cellLeft(rect.col) + SPIKE_INSET;
             const y = (rows - rect.row - rect.height) * TILE + SPIKE_TIP_MARGIN;
- 
+
             const zone = this.add.zone(x + w / 2, y + h / 2, w, h);
             this.physics.add.existing(zone, true);
             this.hazards.push(zone);
@@ -1177,9 +1240,14 @@ export default class GameScene extends Phaser.Scene
 
     private createOnline()
     {
-        if (!this.net || !this.opponent)
+        // The client keeps the opponents of the current match (1 or 2) from `match_found`
+        const opponents = this.net && this.net.opponents.length > 0
+            ? this.net.opponents
+            : (this.opponent ? [this.opponent] : []);
+
+        if (!this.net || opponents.length === 0)
         {
-            throw new Error('Online mode needs a connection and an opponent (see OnlineLobby).');
+            throw new Error('Online mode needs a connection and at least one opponent (see OnlineLobby).');
         }
 
         // Le joueur reste figé jusqu'à la fin du 3-2-1 (la gravité est rendue dans onGo)
@@ -1188,7 +1256,7 @@ export default class GameScene extends Phaser.Scene
 
         this.online = new OnlineRace(this, {
             net: this.net,
-            opponent: this.opponent,
+            opponents,
             startX: this.startX,
             startY: this.startY,
             width: PLAYER_WIDTH,

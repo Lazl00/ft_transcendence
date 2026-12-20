@@ -45,7 +45,7 @@ function LoginPage({ onLogin }: LoginPageProps) {
       setError('Enter a username to continue.');
       return;
     }
-    if (!trimmedEmail) {
+    if (isRegister && !trimmedEmail) {
       setError('Enter an email to continue.');
       return;
     }
@@ -107,19 +107,23 @@ function LoginPage({ onLogin }: LoginPageProps) {
           onChange={(event) => setUsername(event.target.value)}
           disabled={isSubmitting}
         />
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          className="min-w-0 rounded-[6px] border-2 border-[#319490] bg-[#171a27] p-4 text-white [font:1rem_Arial,sans-serif] focus-visible:outline-2 focus-visible:outline-[#53d463] focus-visible:outline-offset-2"
-          autoComplete="email"
-          maxLength={128}
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          disabled={isSubmitting}
-        />
+        {isRegister && (
+          <>
+            <label htmlFor="email">Email</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              className="min-w-0 rounded-[6px] border-2 border-[#319490] bg-[#171a27] p-4 text-white [font:1rem_Arial,sans-serif] focus-visible:outline-2 focus-visible:outline-[#53d463] focus-visible:outline-offset-2"
+              autoComplete="email"
+              maxLength={128}
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              disabled={isSubmitting}
+            />
+          </>
+        )}
         <label htmlFor="password">Password</label>
         <input
           id="password"

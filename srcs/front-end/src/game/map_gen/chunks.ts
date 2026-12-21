@@ -752,7 +752,7 @@ defineChunk('chimney_4', 10, [2, 3], `
     //mirror(stairsUpMidHigh, 'stairs_down_high_mid'),
 
     // HAUT -> HAUT
-    defineChunk('spikes_high', 9, [9 ,10, 11], `
+    defineChunk('spikes_high', 9, [9 ,10], `
         RRRRRRRRRR
         ....RRRRRR
         ....PP....
@@ -811,7 +811,7 @@ defineChunk('chimney_4', 10, [2, 3], `
     `),
 
     // 2. Un obstacle central plus court, avec de l'espace pour l'aborder.
-    defineChunk('single_spike_mid', 7, [7],`
+    defineChunk('single_spike_mid', 7, [7, 9],`
         RRRRRRRRRR
         .....RR...
         .....RR...

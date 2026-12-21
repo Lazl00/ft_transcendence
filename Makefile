@@ -39,7 +39,7 @@ fclean:
 mon: mon-up
 
 mon-up: $(ENV_FILE) certs
-	$(COMPOSE) $(MONITORING_CONTAINER) up -d --build
+	$(COMPOSE) $(MONITORING_CONTAINER) up -d
 
 mon-down:
 	$(COMPOSE) $(MONITORING_CONTAINER) down --remove-orphans
@@ -56,4 +56,5 @@ mon-clean:
 $(ENV_FILE):
 	@echo "Erreur : fichier .env manquant. Copie .env.example vers .env."
 	@exit 1
+	
 .PHONY: all up down re build logs clean fclean mon mon-up mon-down mon-re mon-logs mon-clean certs

@@ -742,7 +742,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         GGG...WGGG.W
         WWW...WRRRTW
         WWW...WWWW.W
-        WWW........W
+        WWW........P
         WWW...GGGGGW
         WWWPPPWWWWWW
         WWWWWWWWWWWW

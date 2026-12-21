@@ -466,7 +466,7 @@ export const END_CHUNKS: Chunk[] = [
         GGGGGGGGGG
     `)
 
-    , defineChunk('end_tunnel', -1, [4, 5, 6], `
+    , defineChunk('end_tunnel', -1, [7, 8], `
         RRRRRRRRRR
         RRRRRRRRRR
         RRRRRRRRR.
@@ -476,8 +476,8 @@ export const END_CHUNKS: Chunk[] = [
         ..........
         ..PP.PP.F.
         GGGGGGGGGG
-		    WWWWWWWWWW
-		    WWWWWWWWWW
+        WWWWWWWWWW
+        WWWWWWWWWW
         WWWWWWWWWW
         WWWWWWWWWW
         WWWWWWWWWW

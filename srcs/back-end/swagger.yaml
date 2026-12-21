@@ -190,6 +190,7 @@ paths:
     get:
       tags: [Players]
       summary: Get a single player profile
+      description: Returns the player's current XP and the XP required to reach the next level.
       operationId: getPlayer
       parameters:
         - $ref: '#/components/parameters/IdPath'
@@ -1203,6 +1204,10 @@ components:
           example: alice@example.com
         level:       { type: integer, example: 7 }
         xp:          { type: integer, example: 1200 }
+        nextlevelXP:
+          type: integer
+          description: XP required to reach the next level; only returned by GET /api/players/{id}
+          example: 1800
         money:       { type: integer, minimum: 0, example: 1532 }
         wins:        { type: integer, minimum: 0, example: 12 }
         losses:      { type: integer, minimum: 0, example: 8 }

@@ -6,7 +6,7 @@ import {
     newSessionToken, hashToken, sessionExpiry,
 } from "../utils/auth";
 
-type Credentials = { Body: { username: string, password: string } };
+type Credentials = { Body: { email: string, password: string } };
 type Registration = { Body: { username: string, email: string, password: string } };
 // The pool (app.pg) or a transaction client: anything that can run a query
 type Queryable = { query: (text: string, values?: unknown[]) => Promise<unknown> };
@@ -60,21 +60,21 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         }
     });
 
-    // POST log in with username and password
-    // A wrong username and a wrong password get the same answer,
-    // so the response doesn't tell which usernames exist
+    // POST log in with email and password
+    // A wrong email and a wrong password get the same answer,
+    // so the response doesn't tell which email addresses exist
     app.post<Credentials>('/auth/login', { schema: credentialsSchema, config: { public: true } }, async (req, reply) => {
         const { rows: [account] } = await app.pg.query(
             `SELECT p.id, c.password_hash FROM players p
              JOIN player_credentials c ON c.player_id = p.id
-             WHERE p.username = $1`,
-            [req.body.username]
+             WHERE p.email = $1`,
+            [req.body.email]
         );
         const valid = account
             ? await verifyPassword(req.body.password, account.password_hash)
             : await verifyDummyPassword(req.body.password);
         if (!valid)
-            return reply.code(401).send({ statusCode: 401, error: 'Unauthorized', message: 'Invalid username or password' });
+            return reply.code(401).send({ statusCode: 401, error: 'Unauthorized', message: 'Invalid email or password' });
 
         // Clean up this player's old sessions while we're here
         await app.pg.query('DELETE FROM sessions WHERE player_id = $1 AND expires_at <= now()', [account.id]);

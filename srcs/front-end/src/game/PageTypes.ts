@@ -1,4 +1,4 @@
-export type Screen = 'menu' | 'game-mode' | 'new-game' | 'stats' | 'shop' | 'profile' | 'achievement' | 'inventory' | 'leaderboard' | 'friends';
+export type Screen = 'menu' | 'game-mode' | 'new-game' | 'stats' | 'shop' | 'profile' | 'achievement' | 'inventory' | 'leaderboard' | 'friends' | 'privacy';
 
 export function isScreen(value: unknown): value is Screen {
     switch (value) {
@@ -12,6 +12,7 @@ export function isScreen(value: unknown): value is Screen {
         case 'inventory':
         case 'leaderboard':
         case 'friends':
+        case 'privacy':
             return true;
         default:
             return false;

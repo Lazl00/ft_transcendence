@@ -23,10 +23,10 @@ export const credentialsSchema = {
     body: {
         type: 'object',
         properties: {
-            username,
+            email: {type: 'string', format: 'email', maxLength: 254},
             password,
         },
-        required: ['username', 'password'],
+        required: ['email', 'password'],
         additionalProperties: false,
     }
 };

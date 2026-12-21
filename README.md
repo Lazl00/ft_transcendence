@@ -24,15 +24,11 @@ At its core, the application offers a real-time multiplayer experience, supporte
 
 ## Instructions
 
+The whole project lifecycle (build, launch, monitoring, shutdown) is handled by the `Makefile`.
+
 ### Prerequisites
 
-The following tools are required to run the project:
-
-- [Prerequisite to be completed.]
-- Docker.
-- Docker Compose (v2).
-- Git.
-- A modern web browser (the latest stable version of Google Chrome is recommended).
+[Prerequisite to be completed.]
 
 ### Installation
 
@@ -66,27 +62,11 @@ Make sure to use secure credentials for your local environment.
 
 **Never commit your `.env` file, private keys or sensitive credentials to the repository.**
 
-### Generate Certificates
+### Running the Project
 
-The project includes a certificate generation script:
+Everything is handled by `make`. [Available Make targets: To be completed.]
 
-```bash
-bash scripts/generate-certs.sh
-```
-
-[Additional certificate configuration: To be completed.]
-
-### Launch the Application
-
-Build and start the application using Docker Compose:
-
-```bash
-docker compose up --build -d
-```
-
-The application is exposed through an NGINX reverse proxy.
-
-Access the application at:
+The application is exposed through an NGINX reverse proxy and is available at:
 
 ```text
 https://localhost:8080
@@ -94,59 +74,6 @@ https://localhost:8080
 
 A browser security warning may appear when using locally generated certificates.
 
-### Launch with Monitoring
-
-The monitoring services can be started using the monitoring profile:
-
-```bash
-docker compose --profile monitoring up --build -d
-```
-
-This profile starts the additional monitoring and logging services.
-
-### Stop the Application
-
-```bash
-docker compose down
-```
-
-To remove persistent volumes as well, use:
-
-```bash
-docker compose down -v
-```
-
-**Warning:** Removing volumes permanently deletes the associated persistent data, including database contents.
-
-### Backup and Restore
-
-The repository includes database backup and restore scripts:
-
-- `scripts/backup-db.sh`
-- `scripts/restore-db.sh`
-
-# 0. État avant
-```bash
-docker compose exec db psql -U user -d dbname -c "SELECT COUNT(*) FROM users;"
-```
-# 1. Backup
-```bash
-docker compose exec -T db pg_dump -U user dbname > backups/backup_$(date +%F_%H%M).sql
-```
-# 2. Catastrophe simulée
-```bash
-docker compose exec db psql -U user -d postgres -c "DROP DATABASE dbname;"
-docker compose exec db psql -U user -d postgres -c "CREATE DATABASE dbname;"
-```
-# 3. Restauration
-```bash
-docker compose exec -T db psql -U user -d dbname < backups/backup_2026-12-19_2100.sql
-```
-# 4. Vérification
-```bash
-docker compose exec db psql -U user -d dbname -c "SELECT COUNT(*) FROM users;"
-curl -k https://localhost:8080/api/health
-```
 ## Resources
 
 ### Documentation
@@ -179,7 +106,7 @@ AI-generated suggestions were reviewed and evaluated before being used. Keeping 
 |---|---|
 | Lazloo (Lcournoy) | Product Owner | Developer
 | Esteban (Edrouet) | Project Manager | Developer
-| Sydney (Storck) | Software Architect | Developer
+| Sidney (Storck) | Software Architect | Developer
 | Walid (Wailas) | Developer |
 | Malko (Mabaran) | Developer |
 
@@ -556,7 +483,10 @@ The project includes a complex randomized map generation system designed to intr
 
 **Challenges and solutions:**
 
-[To be completed.]
+Challenges and solutions:
+- I had never done any DevOps or monitoring before this project, so setting up the whole containerized infrastructure with Docker Compose, Prometheus, Grafana, Loki, and Promtail was completely new to me.
+- Getting all the services to communicate securely inside an internal network behind Nginx (with HTTPS, reverse proxy routing, and Prometheus sub-path prefixing) took quite a bit of debugging, especially to fix 404/502 errors and make sure `nginx-exporter` could properly scrape `/stub_status`.
+- Automating Grafana provisioning (datasources with a fixed UID and dashboards) so that everything works cleanly out of the box without "No data" or "Datasource not found" errors on a fresh volume was another big challenge, which I solved through careful volume mounting and configuration testing.
 
 ### Esteban (Edrouet) — Database & Backend
 
@@ -571,7 +501,7 @@ The project includes a complex randomized map generation system designed to intr
 - I had to familiarize with SQL, Querys, re learn a bit more about REST API but also try to understand typscript terrible syntax
 - The biggest challenge that i had was to create tables that made sense and doesn't end up in spaghetti relashionships
 
-### Sydney (Storck) — Frontend & Visual Integration
+### Sidney (Storck) — Frontend & Visual Integration
 
 - Frontend application development.
 - Definition and application of the game's artistic direction.
@@ -582,7 +512,9 @@ The project includes a complex randomized map generation system designed to intr
 
 **Challenges and solutions:**
 
-[To be completed.]
+- The First challenge was to learn TypeScript on the project and how it can be supported by React to create interactable components.
+- The second challenge was to learn how to get or send data to/from the database that was usefull for the front-end, that was however much simpler than it could have been thanks to the efficient api.
+- Finally, doing the chat feature was the last challenge as it required SSE to handle the connection on top of everything, which was also new to me.
 
 ### Malko (Mabaran) — Map Generation
 
@@ -593,4 +525,7 @@ The project includes a complex randomized map generation system designed to intr
 
 **Challenges and solutions:**
 
-[To be completed.]
+- Learning TypeScript, this was my first time using the language. I used its type system to define the map structures clearly and catch errors early.
+- Guaranteeing playable map, constrained platform placement according to the character's maximum jump height and distance, so that a path exists from the start to the finish.
+- Connecting segment, Adjacent segments could produce blocked passages or impossible transitions. We defined connection rules so that each segment's exit is compatible with the next segment's entry.
+- Integrating the map into the game: The generated data had to match what the game uses for rendering and collisions. We defined a shared map format used by both the generator and the game.

@@ -45,7 +45,7 @@ const playersRoutes: FastifyPluginAsync = async (app) => {
     // GET single player profile
     app.get<{ Params: { id: number } }>('/players/:id', { schema: playerParamsSchema }, async (req, reply) => {
         const { rows } = await app.pg.query(
-            `SELECT id, username, email, level, xp, money, wins, losses, winrate, avatar_path,
+            `SELECT id, username, email, level, xp, nextlevelXP AS "nextlevelXP", money, wins, losses, winrate, avatar_path,
                 (SELECT name FROM shop_items WHERE shop_items.id = players.equipped_skin_id) AS skin_name
              FROM players WHERE id = $1`,
             [req.params.id]

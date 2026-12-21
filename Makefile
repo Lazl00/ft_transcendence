@@ -1,23 +1,28 @@
 COMPOSE = docker compose
 MONITORING_CONTAINER = --profile monitoring
+ENV_FILE = .env
 
-.PHONY: all up down re build logs clean mon mon-up mon-down mon-re mon-logs mon-clean
+NGINX_CERT = srcs/monitoring/nginx/certificate/nginx.crt
+GRAFANA_CERT = srcs/monitoring/grafana/certs/grafana.crt
+PROM_CERT = srcs/monitoring/prometheus/certs/prometheus.crt
 
-all: certs up
+all: up
 
 certs:
-	@./scripts/generate-certs.sh
+	@if [ ! -f $(NGINX_CERT) ] || [ ! -f $(GRAFANA_CERT) ] || [ ! -f $(PROM_CERT) ]; then \
+		bash scripts/generate-certs.sh; \
+	fi
 
-up:
-	$(COMPOSE) up -d --build
+up: $(ENV_FILE) certs
+	$(COMPOSE) up -d
 
 down:
 	$(COMPOSE) down --remove-orphans
 
-re: down clean
-	$(MAKE) up
+re: clean
+	$(COMPOSE) up -d --build
 
-build:
+build: $(ENV_FILE) certs
 	$(COMPOSE) build
 
 logs:
@@ -31,26 +36,25 @@ fclean:
 
 # -- La Partie Monitoring pour que je puisse la lancer seulement de mon cote
 
-mon : mon-up
+mon: mon-up
 
-mon-up: certs
-	$(COMPOSE) $(MONITORING_CONTAINER) up -d --build
+mon-up: $(ENV_FILE) certs
+	$(COMPOSE) $(MONITORING_CONTAINER) up -d
 
 mon-down:
 	$(COMPOSE) $(MONITORING_CONTAINER) down --remove-orphans
 
 mon-re: mon-down mon-clean
-	$(MAKE) mon -up
+	$(MAKE) mon-up
 
 mon-logs:
 	$(COMPOSE) $(MONITORING_CONTAINER) logs -f
 
 mon-clean:
-	$(COMPOSE) $(MONITORING_CONTAINER) down --rmi --remove-orphans -v --rmi local
+	$(COMPOSE) $(MONITORING_CONTAINER) down --remove-orphans -v --rmi local
 
-# --- pour supprimer les volumes sauf la DB
-
-clean-keep-db: clean mon-clean
-	@for vol in $$(docker volume ls -q | grep -v "^$(DB_VOLUME)$$"); do \
-		docker volume rm "$$vol" 2>/dev/null || true; \
-	done
+$(ENV_FILE):
+	@echo "Erreur : fichier .env manquant. Copie .env.example vers .env."
+	@exit 1
+	
+.PHONY: all up down re build logs clean fclean mon mon-up mon-down mon-re mon-logs mon-clean certs

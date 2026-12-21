@@ -5,17 +5,17 @@
 	  "name": "ad6gk5q",
 	  "namespace": "default",
 	  "uid": "7d4f5535-5ea5-4394-9d28-94ea8a907244",
-	  "resourceVersion": "1797633126613998",
-	  "generation": 5,
-	  "creationTimestamp": "2026-12-18T21:44:17Z",
+	  "creationTimestamp": "2026-12-21T22:17:49Z",
 	  "labels": {
-		"grafana.app/deprecatedInternalID": "3839466928422912"
+		"grafana.app/deprecatedInternalID": "431471166414848"
 	  },
 	  "annotations": {
-		"grafana.app/createdBy": "user:eg7o74al9fn5sf",
-		"grafana.app/saved-from-ui": "Grafana v13.3.1 (da3aa3ff57)",
-		"grafana.app/updatedBy": "user:eg7o74al9fn5sf",
-		"grafana.app/updatedTimestamp": "2026-12-18T22:32:06Z"
+		"grafana.app/createdBy": "access-policy:service",
+		"grafana.app/managedBy": "classic-file-provisioning",
+		"grafana.app/managerId": "monitoring-major",
+		"grafana.app/sourcePath": "/etc/grafana/provisioning/dashboard_transcendence/ft_transcendence-perso.json",
+		"grafana.app/sourceTimestamp": "1797719119000",
+		"grafana.app/updatedBy": "access-policy:service"
 	  }
 	},
 	"spec": {
@@ -23,20 +23,20 @@
 		{
 		  "kind": "AnnotationQuery",
 		  "spec": {
-			"query": {
-			  "kind": "DataQuery",
-			  "group": "grafana",
-			  "version": "v0",
-			  "datasource": {
-				"name": "-- Grafana --"
-			  },
-			  "spec": {}
-			},
+			"builtIn": true,
 			"enable": true,
 			"hide": true,
 			"iconColor": "rgba(0, 211, 255, 1)",
 			"name": "Annotations & Alerts",
-			"builtIn": true
+			"query": {
+			  "datasource": {
+				"name": "-- Grafana --"
+			  },
+			  "group": "grafana",
+			  "kind": "DataQuery",
+			  "spec": {},
+			  "version": "v0"
+			}
 		  }
 		}
 	  ],
@@ -46,10 +46,6 @@
 		"panel-1": {
 		  "kind": "Panel",
 		  "spec": {
-			"id": 1,
-			"title": "Trafic HTTP backend",
-			"description": "",
-			"links": [],
 			"data": {
 			  "kind": "QueryGroup",
 			  "spec": {
@@ -57,62 +53,39 @@
 				  {
 					"kind": "PanelQuery",
 					"spec": {
+					  "hidden": false,
 					  "query": {
-						"kind": "DataQuery",
-						"group": "prometheus",
-						"version": "v0",
 						"datasource": {
 						  "name": "fg7oiq5lfbhfkd"
 						},
+						"group": "prometheus",
+						"kind": "DataQuery",
 						"spec": {
 						  "editorMode": "code",
 						  "expr": "sum(rate(http_requests_total{job=\"backend\"}[5m]))",
 						  "legendFormat": "__auto",
 						  "range": true
-						}
+						},
+						"version": "v0"
 					  },
-					  "refId": "A",
-					  "hidden": false
+					  "refId": "A"
 					}
 				  }
 				],
-				"transformations": [],
-				"queryOptions": {}
+				"queryOptions": {},
+				"transformations": []
 			  }
 			},
+			"description": "",
+			"id": 1,
+			"links": [],
+			"title": "Trafic HTTP backend",
 			"vizConfig": {
-			  "kind": "VizConfig",
 			  "group": "timeseries",
-			  "version": "13.3.1",
+			  "kind": "VizConfig",
 			  "spec": {
-				"options": {
-				  "legend": {
-					"calcs": [],
-					"displayMode": "list",
-					"placement": "bottom",
-					"showLegend": true
-				  },
-				  "tooltip": {
-					"hideZeros": false,
-					"mode": "single",
-					"sort": "none"
-				  }
-				},
 				"fieldConfig": {
 				  "defaults": {
-					"thresholds": {
-					  "mode": "absolute",
-					  "steps": [
-						{
-						  "value": 0,
-						  "color": "green"
-						},
-						{
-						  "value": 80,
-						  "color": "red"
-						}
-					  ]
-					},
 					"color": {
 					  "mode": "palette-classic"
 					},
@@ -149,21 +122,44 @@
 					  "thresholdsStyle": {
 						"mode": "off"
 					  }
+					},
+					"thresholds": {
+					  "mode": "absolute",
+					  "steps": [
+						{
+						  "color": "green",
+						  "value": 0
+						},
+						{
+						  "color": "red",
+						  "value": 80
+						}
+					  ]
 					}
 				  },
 				  "overrides": []
+				},
+				"options": {
+				  "legend": {
+					"calcs": [],
+					"displayMode": "list",
+					"placement": "bottom",
+					"showLegend": false
+				  },
+				  "tooltip": {
+					"hideZeros": false,
+					"mode": "single",
+					"sort": "none"
+				  }
 				}
-			  }
+			  },
+			  "version": "13.3.1"
 			}
 		  }
 		},
 		"panel-2": {
 		  "kind": "Panel",
 		  "spec": {
-			"id": 2,
-			"title": "Santé PostgreSQL",
-			"description": "",
-			"links": [],
 			"data": {
 			  "kind": "QueryGroup",
 			  "spec": {
@@ -171,34 +167,58 @@
 				  {
 					"kind": "PanelQuery",
 					"spec": {
+					  "hidden": false,
 					  "query": {
-						"kind": "DataQuery",
-						"group": "prometheus",
-						"version": "v0",
 						"datasource": {
 						  "name": "fg7oiq5lfbhfkd"
 						},
+						"group": "prometheus",
+						"kind": "DataQuery",
 						"spec": {
 						  "editorMode": "code",
 						  "expr": "pg_up",
 						  "legendFormat": "__auto",
 						  "range": true
-						}
+						},
+						"version": "v0"
 					  },
-					  "refId": "A",
-					  "hidden": false
+					  "refId": "A"
 					}
 				  }
 				],
-				"transformations": [],
-				"queryOptions": {}
+				"queryOptions": {},
+				"transformations": []
 			  }
 			},
+			"description": "",
+			"id": 2,
+			"links": [],
+			"title": "Santé PostgreSQL",
 			"vizConfig": {
-			  "kind": "VizConfig",
 			  "group": "stat",
-			  "version": "13.3.1",
+			  "kind": "VizConfig",
 			  "spec": {
+				"fieldConfig": {
+				  "defaults": {
+					"color": {
+					  "mode": "thresholds"
+					},
+					"thresholds": {
+					  "mode": "absolute",
+					  "steps": [
+						{
+						  "color": "green",
+						  "value": 0
+						},
+						{
+						  "color": "red",
+						  "value": 80
+						}
+					  ]
+					}
+				  },
+				  "overrides": []
+				},
 				"options": {
 				  "colorMode": "value",
 				  "graphMode": "area",
@@ -215,123 +235,15 @@
 				  "showPercentChange": false,
 				  "textMode": "auto",
 				  "wideLayout": true
-				},
-				"fieldConfig": {
-				  "defaults": {
-					"thresholds": {
-					  "mode": "absolute",
-					  "steps": [
-						{
-						  "value": 0,
-						  "color": "green"
-						},
-						{
-						  "value": 80,
-						  "color": "red"
-						}
-					  ]
-					},
-					"color": {
-					  "mode": "thresholds"
-					}
-				  },
-				  "overrides": []
 				}
-			  }
-			}
-		  }
-		},
-		"panel-3": {
-		  "kind": "Panel",
-		  "spec": {
-			"id": 3,
-			"title": "Santé des 4 services",
-			"description": "",
-			"links": [],
-			"data": {
-			  "kind": "QueryGroup",
-			  "spec": {
-				"queries": [
-				  {
-					"kind": "PanelQuery",
-					"spec": {
-					  "query": {
-						"kind": "DataQuery",
-						"group": "prometheus",
-						"version": "v0",
-						"datasource": {
-						  "name": "fg7oiq5lfbhfkd"
-						},
-						"spec": {
-						  "editorMode": "code",
-						  "expr": "up == 1",
-						  "legendFormat": "__auto",
-						  "range": true
-						}
-					  },
-					  "refId": "A",
-					  "hidden": false
-					}
-				  }
-				],
-				"transformations": [],
-				"queryOptions": {}
-			  }
-			},
-			"vizConfig": {
-			  "kind": "VizConfig",
-			  "group": "stat",
-			  "version": "13.3.1",
-			  "spec": {
-				"options": {
-				  "colorMode": "background",
-				  "graphMode": "none",
-				  "justifyMode": "auto",
-				  "orientation": "auto",
-				  "percentChangeColorMode": "standard",
-				  "reduceOptions": {
-					"calcs": [
-					  "lastNotNull"
-					],
-					"fields": "",
-					"values": false
-				  },
-				  "showPercentChange": false,
-				  "textMode": "auto",
-				  "wideLayout": true
-				},
-				"fieldConfig": {
-				  "defaults": {
-					"thresholds": {
-					  "mode": "absolute",
-					  "steps": [
-						{
-						  "value": 0,
-						  "color": "green"
-						},
-						{
-						  "value": 80,
-						  "color": "red"
-						}
-					  ]
-					},
-					"color": {
-					  "mode": "thresholds"
-					}
-				  },
-				  "overrides": []
-				}
-			  }
+			  },
+			  "version": "13.3.1"
 			}
 		  }
 		},
 		"panel-4": {
 		  "kind": "Panel",
 		  "spec": {
-			"id": 4,
-			"title": "Trafic Nginx",
-			"description": "",
-			"links": [],
 			"data": {
 			  "kind": "QueryGroup",
 			  "spec": {
@@ -339,68 +251,71 @@
 				  {
 					"kind": "PanelQuery",
 					"spec": {
+					  "hidden": false,
 					  "query": {
-						"kind": "DataQuery",
-						"group": "prometheus",
-						"version": "v0",
 						"datasource": {
 						  "name": "fg7oiq5lfbhfkd"
 						},
-						"spec": {
-						  "editorMode": "code",
-						  "expr": "sum(rate(nginx_http_requests_total[5m]))",
-						  "legendFormat": "__auto",
-						  "range": true
-						}
-					  },
-					  "refId": "A",
-					  "hidden": false
-					}
-				  },
-				  {
-					"kind": "PanelQuery",
-					"spec": {
-					  "query": {
-						"kind": "DataQuery",
 						"group": "prometheus",
-						"version": "v0",
-						"datasource": {
-						  "name": "fg7oiq5lfbhfkd"
-						},
+						"kind": "DataQuery",
 						"spec": {
 						  "editorMode": "code",
-						  "expr": "nginx_connections_active",
-						  "instant": false,
+						  "expr": "nginx_connections_active{job=~\"nginx|nginx-exporter\"}",
 						  "legendFormat": "__auto",
 						  "range": true
-						}
+						},
+						"version": "v0"
 					  },
-					  "refId": "B",
-					  "hidden": false
+					  "refId": "A"
 					}
 				  }
 				],
-				"transformations": [],
-				"queryOptions": {}
+				"queryOptions": {},
+				"transformations": []
 			  }
 			},
+			"description": "",
+			"id": 4,
+			"links": [],
+			"title": "Trafic Nginx",
 			"vizConfig": {
+			  "group": "bargauge",
 			  "kind": "VizConfig",
-			  "group": "gauge",
-			  "version": "13.3.1",
 			  "spec": {
-				"options": {
-				  "barShape": "flat",
-				  "barWidthFactor": 0.3,
-				  "effects": {
-					"barGlow": false,
-					"centerGlow": false,
-					"gradient": true
+				"fieldConfig": {
+				  "defaults": {
+					"color": {
+					  "mode": "continuous-BlYlRd"
+					},
+					"thresholds": {
+					  "mode": "absolute",
+					  "steps": [
+						{
+						  "color": "green",
+						  "value": 0
+						},
+						{
+						  "color": "red",
+						  "value": 80
+						}
+					  ]
+					}
 				  },
-				  "endpointMarker": "point",
-				  "minVizHeight": 75,
-				  "minVizWidth": 75,
-				  "orientation": "auto",
+				  "overrides": []
+				},
+				"options": {
+				  "displayMode": "gradient",
+				  "legend": {
+					"calcs": [],
+					"displayMode": "list",
+					"placement": "bottom",
+					"showLegend": false
+				  },
+				  "maxVizHeight": 300,
+				  "minVizHeight": 16,
+				  "minVizWidth": 8,
+				  "namePlacement": "auto",
+				  "orientation": "horizontal",
 				  "reduceOptions": {
 					"calcs": [
 					  "lastNotNull"
@@ -408,37 +323,253 @@
 					"fields": "",
 					"values": false
 				  },
-				  "segmentCount": 1,
-				  "segmentSpacing": 0.3,
-				  "shape": "gauge",
-				  "showThresholdLabels": false,
-				  "showThresholdMarkers": false,
+				  "showUnfilled": true,
 				  "sizing": "auto",
-				  "sparkline": true,
-				  "textMode": "auto"
-				},
+				  "textMode": "auto",
+				  "valueMode": "color"
+				}
+			  },
+			  "version": "13.3.1"
+			}
+		  }
+		},
+		"panel-5": {
+		  "kind": "Panel",
+		  "spec": {
+			"data": {
+			  "kind": "QueryGroup",
+			  "spec": {
+				"queries": [
+				  {
+					"kind": "PanelQuery",
+					"spec": {
+					  "hidden": false,
+					  "query": {
+						"datasource": {
+						  "name": "fg7oiq5lfbhfkd"
+						},
+						"group": "prometheus",
+						"kind": "DataQuery",
+						"spec": {
+						  "editorMode": "code",
+						  "expr": "sum by (status_code) (http_requests_total)",
+						  "legendFormat": "__auto",
+						  "range": true
+						},
+						"version": "v0"
+					  },
+					  "refId": "A"
+					}
+				  }
+				],
+				"queryOptions": {},
+				"transformations": []
+			  }
+			},
+			"description": "",
+			"id": 5,
+			"links": [],
+			"title": "Nombre de requetes total",
+			"vizConfig": {
+			  "group": "timeseries",
+			  "kind": "VizConfig",
+			  "spec": {
 				"fieldConfig": {
 				  "defaults": {
+					"color": {
+					  "mode": "continuous-BlYlRd",
+					  "seriesBy": "last"
+					},
+					"custom": {
+					  "axisBorderShow": false,
+					  "axisCenteredZero": false,
+					  "axisColorMode": "text",
+					  "axisLabel": "",
+					  "axisPlacement": "auto",
+					  "barAlignment": 0,
+					  "barWidthFactor": 0.6,
+					  "drawStyle": "line",
+					  "fillOpacity": 19,
+					  "gradientMode": "scheme",
+					  "hideFrom": {
+						"legend": false,
+						"tooltip": false,
+						"viz": false
+					  },
+					  "insertNulls": false,
+					  "lineInterpolation": "smooth",
+					  "lineStyle": {
+						"fill": "solid"
+					  },
+					  "lineWidth": 2,
+					  "pointSize": 5,
+					  "scaleDistribution": {
+						"type": "linear"
+					  },
+					  "showPoints": "never",
+					  "showValues": false,
+					  "spanNulls": false,
+					  "stacking": {
+						"group": "A",
+						"mode": "none"
+					  },
+					  "thresholdsStyle": {
+						"mode": "off"
+					  }
+					},
 					"thresholds": {
 					  "mode": "absolute",
 					  "steps": [
 						{
-						  "value": 0,
-						  "color": "green"
+						  "color": "green",
+						  "value": 0
 						},
 						{
-						  "value": 80,
-						  "color": "red"
+						  "color": "red",
+						  "value": 80
 						}
 					  ]
-					},
-					"color": {
-					  "mode": "thresholds"
 					}
 				  },
 				  "overrides": []
+				},
+				"options": {
+				  "legend": {
+					"calcs": [],
+					"displayMode": "list",
+					"placement": "bottom",
+					"showLegend": true
+				  },
+				  "tooltip": {
+					"hideZeros": false,
+					"mode": "single",
+					"sort": "none"
+				  }
 				}
+			  },
+			  "version": "13.3.1"
+			}
+		  }
+		},
+		"panel-6": {
+		  "kind": "Panel",
+		  "spec": {
+			"data": {
+			  "kind": "QueryGroup",
+			  "spec": {
+				"queries": [
+				  {
+					"kind": "PanelQuery",
+					"spec": {
+					  "hidden": false,
+					  "query": {
+						"datasource": {
+						  "name": "fg7oiq5lfbhfkd"
+						},
+						"group": "prometheus",
+						"kind": "DataQuery",
+						"spec": {
+						  "editorMode": "code",
+						  "expr": "rate(process_cpu_seconds_total{job=\"backend\"}[5m]) * 100",
+						  "legendFormat": "__auto",
+						  "range": true
+						},
+						"version": "v0"
+					  },
+					  "refId": "A"
+					}
+				  }
+				],
+				"queryOptions": {},
+				"transformations": []
 			  }
+			},
+			"description": "",
+			"id": 6,
+			"links": [],
+			"title": "CPU -Back-end",
+			"vizConfig": {
+			  "group": "timeseries",
+			  "kind": "VizConfig",
+			  "spec": {
+				"fieldConfig": {
+				  "defaults": {
+					"color": {
+					  "mode": "thresholds",
+					  "seriesBy": "last"
+					},
+					"custom": {
+					  "axisBorderShow": false,
+					  "axisCenteredZero": false,
+					  "axisColorMode": "text",
+					  "axisLabel": "",
+					  "axisPlacement": "auto",
+					  "barAlignment": 0,
+					  "barWidthFactor": 0.6,
+					  "drawStyle": "line",
+					  "fillOpacity": 39,
+					  "gradientMode": "scheme",
+					  "hideFrom": {
+						"legend": false,
+						"tooltip": false,
+						"viz": false
+					  },
+					  "insertNulls": false,
+					  "lineInterpolation": "linear",
+					  "lineStyle": {
+						"dash": [
+						  10,
+						  10
+						],
+						"fill": "dash"
+					  },
+					  "lineWidth": 1,
+					  "pointSize": 5,
+					  "scaleDistribution": {
+						"type": "linear"
+					  },
+					  "showPoints": "never",
+					  "showValues": false,
+					  "spanNulls": false,
+					  "stacking": {
+						"group": "A",
+						"mode": "none"
+					  },
+					  "thresholdsStyle": {
+						"mode": "off"
+					  }
+					},
+					"thresholds": {
+					  "mode": "absolute",
+					  "steps": [
+						{
+						  "color": "green",
+						  "value": 0
+						},
+						{
+						  "color": "red",
+						  "value": 80
+						}
+					  ]
+					}
+				  },
+				  "overrides": []
+				},
+				"options": {
+				  "legend": {
+					"calcs": [],
+					"displayMode": "list",
+					"placement": "bottom",
+					"showLegend": false
+				  },
+				  "tooltip": {
+					"hideZeros": false,
+					"mode": "single",
+					"sort": "none"
+				  }
+				}
+			  },
+			  "version": "13.3.1"
 			}
 		  }
 		}
@@ -446,9 +577,7 @@
 	  "layout": {
 		"kind": "AutoGridLayout",
 		"spec": {
-		  "maxColumnCount": 3,
 		  "columnWidthMode": "standard",
-		  "rowHeightMode": "standard",
 		  "items": [
 			{
 			  "kind": "AutoGridLayoutItem",
@@ -473,7 +602,7 @@
 			  "spec": {
 				"element": {
 				  "kind": "ElementReference",
-				  "name": "panel-3"
+				  "name": "panel-4"
 				}
 			  }
 			},
@@ -482,21 +611,40 @@
 			  "spec": {
 				"element": {
 				  "kind": "ElementReference",
-				  "name": "panel-4"
+				  "name": "panel-5"
+				}
+			  }
+			},
+			{
+			  "kind": "AutoGridLayoutItem",
+			  "spec": {
+				"element": {
+				  "kind": "ElementReference",
+				  "name": "panel-6"
 				}
 			  }
 			}
-		  ]
+		  ],
+		  "maxColumnCount": 3,
+		  "rowHeightMode": "standard"
 		}
 	  },
 	  "links": [],
 	  "liveNow": false,
+	  "preferences": {
+		"layout": {
+		  "kind": "AutoGridLayout",
+		  "spec": {
+			"columnWidthMode": "standard",
+			"items": [],
+			"maxColumnCount": 3,
+			"rowHeightMode": "standard"
+		  }
+		}
+	  },
 	  "preload": false,
 	  "tags": [],
 	  "timeSettings": {
-		"timezone": "browser",
-		"from": "now-6h",
-		"to": "now",
 		"autoRefresh": "",
 		"autoRefreshIntervals": [
 		  "5s",
@@ -510,22 +658,13 @@
 		  "2h",
 		  "1d"
 		],
+		"fiscalYearStartMonth": 0,
+		"from": "now-6h",
 		"hideTimepicker": false,
-		"fiscalYearStartMonth": 0
+		"timezone": "browser",
+		"to": "now"
 	  },
 	  "title": "Monitoring Ft_Transcendence",
-	  "variables": [],
-	  "preferences": {
-		"layout": {
-		  "kind": "AutoGridLayout",
-		  "spec": {
-			"maxColumnCount": 3,
-			"columnWidthMode": "standard",
-			"rowHeightMode": "standard",
-			"items": []
-		  }
-		}
-	  }
+	  "variables": []
 	}
   }
-  

@@ -79,7 +79,7 @@ export default function Game({ playerId, onResultSaved, mode, seed, net, opponen
     }, [playerId, mode, seed, net, opponent]);
  
     return (
-        <div ref={gameRef} className="game-container" />
+        <div ref={gameRef} className="w-[800px] h-[500px] block" />
     );
 }
  

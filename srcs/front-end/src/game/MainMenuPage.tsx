@@ -17,6 +17,7 @@ interface PlayerBalance {
   id: number;
   money: number;
   xp: number;
+  nextlevelXP: number;
 }
 
 function isPlayerBalance(value: unknown): value is PlayerBalance {
@@ -25,7 +26,12 @@ function isPlayerBalance(value: unknown): value is PlayerBalance {
     && 'id' in value
     && typeof value.id === 'number'
     && 'money' in value
-    && typeof value.money === 'number';
+    && typeof value.money === 'number'
+    && 'xp' in value
+    && typeof value.xp === 'number'
+    && 'nextlevelXP' in value
+    && typeof value.nextlevelXP === 'number'
+    && value.nextlevelXP > 0;
 }
 
 function MainMenuPage({
@@ -40,6 +46,7 @@ function MainMenuPage({
   const [isLoadingCoins, setIsLoadingCoins] = useState(true);
   const [experience, setExperience] = useState<number | null>(null);
   const [isLoadingExperience, setIsLoadingExperience] = useState(true);
+  const [nextLevelXP, setNextLevelXP] = useState<number | null>(null);
   const [coinError, setCoinError] = useState<string | null>(null);
   const [experienceError, setExperienceError] = useState<string | null>(null);
   const [isSmallScreen, setIsSmallScreen] = useState(() => window.innerWidth < 1200);
@@ -74,6 +81,7 @@ function MainMenuPage({
         setCoinCount(result.money);
         setExperienceError(null);
         setExperience(result.xp);
+        setNextLevelXP(result.nextlevelXP);
       } catch (loadError) {
         if (controller.signal.aborted) return;
         setCoinError(loadError instanceof Error ? loadError.message : 'Could not load player balance.');
@@ -92,6 +100,9 @@ function MainMenuPage({
   const menuButtonClassName = '[font-family:inherit] font-bold text-white bg-[#319490] border-0 cursor-pointer [transition:background-color_0.2s,transform_0.1s] hover:bg-[#26706d] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
   const navButtonClassName = (view: Screen) => `${menuButtonClassName} inline-flex w-20 items-center justify-center rounded-none p-4 text-5xl ${screen === view ? 'h-24 -mb-4' : 'h-20'}`;
   const titleButtonClassName = 'border-0 bg-transparent text-inherit cursor-pointer [font:inherit] tracking-[inherit] uppercase focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-4';
+  const experienceProgress = experience !== null && nextLevelXP !== null
+    ? Math.max(0, Math.min((experience / nextLevelXP) * 100, 100))
+    : 0;
 
   return (
     <div className="flex w-full flex-col items-center gap-12 pb-8">
@@ -166,7 +177,7 @@ function MainMenuPage({
               src={player.avatar_path}
               alt=""
             />
-            <span className="flex flex-col gap-1">
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="text-sm font-bold [overflow-wrap:anywhere]">{player.username}</span>
               <span className="flex items-center gap-3 text-xs">
                 <span aria-label={`${player.username}'s experience`}>
@@ -181,6 +192,24 @@ function MainMenuPage({
                   <img className="h-4 w-4" src="/imgs/money/money.png" alt="" />
                 </span>
               </span>
+              {!isLoadingExperience && experience !== null && nextLevelXP !== null && (
+                <span className="flex flex-col gap-1">
+                  <span className="text-[0.6rem] text-white/80">{experience} / {nextLevelXP} XP</span>
+                  <span
+                    className="h-2 w-full overflow-hidden rounded-full bg-[#1f3b4d]"
+                    role="progressbar"
+                    aria-label="Experience to next level"
+                    aria-valuemin={0}
+                    aria-valuemax={nextLevelXP}
+                    aria-valuenow={Math.max(0, Math.min(experience, nextLevelXP))}
+                  >
+                    <span
+                      className="block h-full bg-[#d6f5f2] transition-[width]"
+                      style={{ width: `${experienceProgress}%` }}
+                    />
+                  </span>
+                </span>
+              )}
             </span>
           </button>
 

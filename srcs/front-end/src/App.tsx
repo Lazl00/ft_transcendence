@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import './App.css';
+// import './App.css';
 import HomePage from './game/HomePage';
 import LoginPage from './game/LoginPage';
 import { isPlayerSession, type PlayerSession } from './game/PlayerSession';
@@ -47,11 +47,11 @@ function App() {
     }
 
     if (isCheckingSession) {
-        return <main />;
+        return <main className="inset-0 flex flex-col items-center justify-start gap-[1rem]" />;
     }
 
     return (
-        <main>
+        <main className="inset-0 flex flex-col items-center justify-start gap-[1rem]">
             {/* Keep the game behind the login page until the server confirms a session. */}
             {player
                 ? <HomePage

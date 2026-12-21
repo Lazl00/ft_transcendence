@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '../api';
 import type { PlayerSession } from './PlayerSession';
+import type { Screen } from './PageTypes';
 
 interface PlayerProfile {
   id: number;
@@ -34,6 +35,7 @@ function isPlayerProfile(value: unknown): value is PlayerProfile {
 interface ProfilePageProps {
   player: PlayerSession;
   onPlayerUpdate: (player: PlayerSession) => void;
+  onSelectView: (view: Screen) => void;
 }
 
 async function readErrorMessage(response: Response, fallback: string): Promise<string> {
@@ -48,7 +50,7 @@ async function readErrorMessage(response: Response, fallback: string): Promise<s
   return fallback;
 }
 
-function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
+function ProfilePage({ player, onPlayerUpdate, onSelectView }: ProfilePageProps) {
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -335,6 +337,13 @@ function ProfilePage({ player, onPlayerUpdate }: ProfilePageProps) {
           </dl>
         </>
       )}
+      <button
+        className={`${saveButtonClassName} mt-6`}
+        type="button"
+        onClick={() => onSelectView('privacy')}
+      >
+        Privacy Policy
+      </button>
     </section>
   );
 }

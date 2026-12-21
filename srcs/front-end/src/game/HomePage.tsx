@@ -89,6 +89,15 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
 
     const onResultSaved = useCallback(() => setCounter((prev) => prev + 1), []); // Function to force re-render
 
+    const handleLogout = useCallback(() => {
+        try {
+            sessionStorage.removeItem(`${SCREEN_STORAGE_PREFIX}${player.id}`);
+        } catch {
+            // Logout still proceeds when browser storage is unavailable.
+        }
+        onLogout();
+    }, [onLogout, player.id]);
+
     useEffect(() => {
         try {
             sessionStorage.setItem(`${SCREEN_STORAGE_PREFIX}${player.id}`, currentView);
@@ -182,11 +191,11 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
         switch (currentView) {
             case 'menu':
                 return <>
-                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={handleLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                 </>;
             case 'game-mode':
                 return <>
-                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={handleLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     <section className="flex flex-col items-center gap-8 px-4 py-8" aria-labelledby="game-mode-title">
                         <h2 id="game-mode-title" className="m-0 text-center text-[1.5rem] tracking-[0] uppercase text-white">
                             Choose a game mode
@@ -214,7 +223,7 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                 </>;
             case 'new-game':
                 return <>
-                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={handleLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     {/* <ColorGrid map={placeholderMap} /> */}
                     {gameKind === 'online' ? (
                         // The lobby has its own Back / Forfeit button: leaving closes the socket, the server handles the forfeit
@@ -232,44 +241,44 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                 </>;
             case 'achievement':
                 return <>
-                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={handleLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     <Achievements player={player} />
                     <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'leaderboard':
                 return <>
-                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={handleLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     <LeaderboardPage />
                     <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;    
             case 'stats':
                 return <>
-                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={handleLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     <h2 className="m-0 text-center text-[1.5rem] tracking-[0] uppercase text-white">Stats Screen</h2>
                     <StatsPage player={player} />
                     <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'shop':
                 return <>
-                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={handleLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     <ShopPage player={player} onPurchase={onResultSaved} />
                     <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'inventory':
                 return <>
-                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={handleLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     <InventoryPage player={player} />
                     <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'profile':
                 return <>
-                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
-                    <ProfilePage player={player} onPlayerUpdate={onPlayerUpdate} />
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={handleLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
+                    <ProfilePage player={player} onPlayerUpdate={onPlayerUpdate} onSelectView={setCurrentView} />
                     <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
             case 'friends':
                 return <>
-                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={handleLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
                     <FriendsPage
                         player={player}
                         incomingMessage={incomingMessage}
@@ -282,8 +291,42 @@ function HomePage({ player, onLogout, onPlayerUpdate }: HomePageProps) {
                     />
                     <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
                 </>;
+            case 'privacy':
+                return <>
+                    <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={handleLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />
+                    <section className="flex flex-col items-center gap-8 px-4 py-8" aria-labelledby="privacy-title">
+                        <h2 id="privacy-title" className="m-0 text-center text-[1.5rem] tracking-[0] uppercase text-white">
+                            Privacy Policy
+                        </h2>
+                        <div className="max-w-3xl text-white bg-[#1e1e1e] p-6 rounded-lg shadow-md">
+                            <p>
+                                • Data collected:<br />
+
+                                Apart from the data asked when registering your account (name, email, password), nothing else is collected.<br />
+                                <br />    
+                                • How and why it’s used:<br />
+                                                
+                                The collected data is only used for running the game.<br />
+                                <br />
+                                • Sharing and transfers:<br />
+                                                
+                                Your data isn't shared with any third parties or service providers.<br />
+                                <br />
+                                • Storage and retention:<br />
+                                                
+                                We do not store your password as plain text. Your password is encrypted (hash and salt) and everything is self hosted.
+                                Your data will be kept until the game goes out of BETA, the current date is 01/01/2027<br />
+                                <br />             
+                                • Your rights and contacts:<br />
+                                                
+                                To delete your account, send an email at this address using the email you used to register your account : edrouet@student.42.fr
+                            </p>
+                        </div>
+                    </section>
+                    <button className={backButtonClassName} onClick={() => setCurrentView('menu')}>Back</button>
+                </>;
             default:
-                return <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={onLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />;
+                return <MainMenuPage onSelectView={setCurrentView} screen={currentView} player={player} onLogout={handleLogout} balanceRefreshKey={balanceRefreshKey} unreadMessageCount={notificationCount} />;
         }
     };
 

@@ -96,7 +96,28 @@ Make sure to use secure credentials for your local environment.
 
 ### Running the Project
 
-Everything is handled by `make`. [Available Make targets: To be completed.]
+Everything is handled by `make`. The `.env` file must exist first (see [Environment Configuration](#environment-configuration)), otherwise the build stops with an error.
+
+| Command | Description |
+|---|---|
+| `make` / `make up` | Generates the TLS certificates if missing, then starts the stack in the background. |
+| `make build` | Builds the Docker images without starting the containers. |
+| `make down` | Stops and removes the containers. Data is kept. |
+| `make re` | Removes the containers and local images, then rebuilds and restarts everything. |
+| `make logs` | Follows the logs of all services. |
+| `make clean` | Removes the containers and locally built images. Data is kept. |
+| `make fclean` | Same as `clean`, and **also deletes the volumes (database included)**. |
+| `make certs` | Generates the self-signed certificates (nginx, Grafana, Prometheus) if missing. |
+
+**Monitoring-only commands** (they use the `monitoring` Docker Compose profile):
+
+| Command | Description |
+|---|---|
+| `make mon` / `make mon-up` | Starts the monitoring services. |
+| `make mon-down` | Stops them. |
+| `make mon-re` | Stops, cleans (volumes included) and restarts them. |
+| `make mon-logs` | Follows the monitoring logs. |
+| `make mon-clean` | Removes the monitoring containers, volumes and local images. |
 
 The application is exposed through an NGINX reverse proxy and is available at:
 

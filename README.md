@@ -28,14 +28,46 @@ The whole project lifecycle (build, launch, monitoring, shutdown) is handled by 
 
 ### Prerequisites
 
-[Prerequisite to be completed.]
+The project is designed to run on a Linux machine (tested on Debian 13). The following tools are required:
+
+| Tool | Purpose |
+|---|---|
+| **Git** | Cloning the repository |
+| **Make** | Running the project lifecycle (`Makefile`) |
+| **OpenSSL** | Generating the local TLS certificates (nginx, Grafana, Prometheus) |
+| **Docker Engine** | Running the containers |
+| **Docker Compose v2 plugin** | `docker compose` command (not the legacy `docker-compose`) |
+
+Recommended resources: **at least 4 CPU cores and 6 GB of RAM** (the full stack, including monitoring, is heavy on low-spec virtual machines).
+
+**Installing the dependencies (Debian / Ubuntu):**
+
+```bash
+sudo apt update
+sudo apt install -y git make openssl curl
+curl -fsSL https://get.docker.com | sudo sh
+```
+
+**Running Docker without `sudo`:**
+
+```bash
+sudo usermod -aG docker $USER
+newgrp docker
+```
+
+Check the installation:
+
+```bash
+docker --version
+docker compose version
+```
 
 ### Installation
 
 Clone the repository:
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Lazl00/ft_transcendence.git
 cd ft_transcendence
 ```
 
@@ -104,9 +136,9 @@ AI-generated suggestions were reviewed and evaluated before being used. Keeping 
 
 | Member | Role |
 |---|---|
-| Lazloo (Lcournoy) | Product Owner | Developer
-| Esteban (Edrouet) | Project Manager | Developer
-| Sidney (Storck) | Software Architect | Developer
+| Laslo (Lcournoy) | Product Owner, Developer |
+| Esteban (Edrouet) | Project Manager, Developer |
+| Sidney (Storck) | Software Architect, Developer |
 | Walid (Wailas) | Developer |
 | Malko (Mabaran) | Developer |
 
@@ -483,7 +515,6 @@ The project includes a complex randomized map generation system designed to intr
 
 **Challenges and solutions:**
 
-Challenges and solutions:
 - I had never done any DevOps or monitoring before this project, so setting up the whole containerized infrastructure with Docker Compose, Prometheus, Grafana, Loki, and Promtail was completely new to me.
 - Getting all the services to communicate securely inside an internal network behind Nginx (with HTTPS, reverse proxy routing, and Prometheus sub-path prefixing) took quite a bit of debugging, especially to fix 404/502 errors and make sure `nginx-exporter` could properly scrape `/stub_status`.
 - Automating Grafana provisioning (datasources with a fixed UID and dashboards) so that everything works cleanly out of the box without "No data" or "Datasource not found" errors on a fresh volume was another big challenge, which I solved through careful volume mounting and configuration testing.
@@ -498,8 +529,8 @@ Challenges and solutions:
 **Challenges and solutions:**
 
 - I had previously never done any back-end parts in any project, so this was a new experience for me.
-- I had to familiarize with SQL, Querys, re learn a bit more about REST API but also try to understand typscript terrible syntax
-- The biggest challenge that i had was to create tables that made sense and doesn't end up in spaghetti relashionships
+- I had to familiarize with SQL, Queries, re learn a bit more about REST API but also try to understand TypeScript's new syntax
+- The biggest challenge that I had was to create tables that made sense and doesn't end up in spaghetti relashionships
 
 ### Sidney (Storck) — Frontend & Visual Integration
 

@@ -525,4 +525,7 @@ Challenges and solutions:
 
 **Challenges and solutions:**
 
-[To be completed.]
+- Learning TypeScript, this was my first time using the language. I used its type system to define the map structures clearly and catch errors early.
+- Guaranteeing playable map, constrained platform placement according to the character's maximum jump height and distance, so that a path exists from the start to the finish.
+- Connecting segment, Adjacent segments could produce blocked passages or impossible transitions. We defined connection rules so that each segment's exit is compatible with the next segment's entry.
+- Integrating the map into the game: The generated data had to match what the game uses for rendering and collisions. We defined a shared map format used by both the generator and the game.

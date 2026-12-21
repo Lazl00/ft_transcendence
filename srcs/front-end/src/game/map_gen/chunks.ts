@@ -1122,7 +1122,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         ..........
         ..........
         ..........
-        ..PP..PP..
+        ..PPP.PPP.
         GGGGGGGGGG
         WWWWWWWWWW
         WWWWWWWWWW
@@ -1193,7 +1193,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         RR....RR..
         RR....RR..
         RR........
-        RR........
+        RR.....P..
         ....P.GGGG
         ....W.WWWW
         .PP.W.WWWW
@@ -1244,7 +1244,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         RRRRRRRRRR
         .......RRR
         .......RRR
-        ..........
+        ........P.
         ..........
         .......PP.
         .......GGG
@@ -1337,7 +1337,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         .....RRRR.
         ......RR..
         ..........
-        ...TT.G...
+        ...T..G...
         ......W.PP
         ......WGGG
         GG....WWWW
@@ -1373,7 +1373,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         ......RR..
         ......RR..
         GG....RR..
-        WW........
+        WW....PP..
         WW........
         WW...PP.PP
         WW...GGGGG

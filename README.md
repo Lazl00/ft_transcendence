@@ -24,15 +24,11 @@ At its core, the application offers a real-time multiplayer experience, supporte
 
 ## Instructions
 
+The whole project lifecycle (build, launch, monitoring, shutdown) is handled by the `Makefile`.
+
 ### Prerequisites
 
-The following tools are required to run the project:
-
-- [Prerequisite to be completed.]
-- Docker.
-- Docker Compose (v2).
-- Git.
-- A modern web browser (the latest stable version of Google Chrome is recommended).
+[Prerequisite to be completed.]
 
 ### Installation
 
@@ -66,27 +62,11 @@ Make sure to use secure credentials for your local environment.
 
 **Never commit your `.env` file, private keys or sensitive credentials to the repository.**
 
-### Generate Certificates
+### Running the Project
 
-The project includes a certificate generation script:
+Everything is handled by `make`. [Available Make targets: To be completed.]
 
-```bash
-bash scripts/generate-certs.sh
-```
-
-[Additional certificate configuration: To be completed.]
-
-### Launch the Application
-
-Build and start the application using Docker Compose:
-
-```bash
-docker compose up --build -d
-```
-
-The application is exposed through an NGINX reverse proxy.
-
-Access the application at:
+The application is exposed through an NGINX reverse proxy and is available at:
 
 ```text
 https://localhost:8080
@@ -94,59 +74,6 @@ https://localhost:8080
 
 A browser security warning may appear when using locally generated certificates.
 
-### Launch with Monitoring
-
-The monitoring services can be started using the monitoring profile:
-
-```bash
-docker compose --profile monitoring up --build -d
-```
-
-This profile starts the additional monitoring and logging services.
-
-### Stop the Application
-
-```bash
-docker compose down
-```
-
-To remove persistent volumes as well, use:
-
-```bash
-docker compose down -v
-```
-
-**Warning:** Removing volumes permanently deletes the associated persistent data, including database contents.
-
-### Backup and Restore
-
-The repository includes database backup and restore scripts:
-
-- `scripts/backup-db.sh`
-- `scripts/restore-db.sh`
-
-# 0. État avant
-```bash
-docker compose exec db psql -U user -d dbname -c "SELECT COUNT(*) FROM users;"
-```
-# 1. Backup
-```bash
-docker compose exec -T db pg_dump -U user dbname > backups/backup_$(date +%F_%H%M).sql
-```
-# 2. Catastrophe simulée
-```bash
-docker compose exec db psql -U user -d postgres -c "DROP DATABASE dbname;"
-docker compose exec db psql -U user -d postgres -c "CREATE DATABASE dbname;"
-```
-# 3. Restauration
-```bash
-docker compose exec -T db psql -U user -d dbname < backups/backup_2026-12-19_2100.sql
-```
-# 4. Vérification
-```bash
-docker compose exec db psql -U user -d dbname -c "SELECT COUNT(*) FROM users;"
-curl -k https://localhost:8080/api/health
-```
 ## Resources
 
 ### Documentation

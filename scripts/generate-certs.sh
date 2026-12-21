@@ -14,7 +14,6 @@ generate_cert() {
   local out_dir="$2"
 
   if [ -f "$out_dir/${name}.crt" ] && [ -f "$out_dir/${name}.key" ]; then
-    echo "Certificat déjà présent pour $name, rien à faire."
     return
   fi
   
@@ -30,5 +29,3 @@ generate_cert() {
 generate_cert "nginx" "$NGINX_DIR"
 generate_cert "grafana" "$GRAFANA_DIR"
 generate_cert "prometheus" "$PROM_DIR"
-
-echo "Certificats générés pour nginx, grafana et prometheus."

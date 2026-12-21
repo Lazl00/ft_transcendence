@@ -141,7 +141,7 @@ function StatsPage({ player }: StatsPageProps) {
                   <td className={cellClassName}>{match.gamemode}</td>
                   <td className={cellClassName}>{formatDuration(match.time_taken)}</td>
                   <td className={cellClassName}>
-                    {match.status !== 'FINISHED'
+                    {match.status !== 'FINISHED' && match.status !== 'ABANDONED' && match.status !== 'CANCELED'
                       ? 'No result'
                       : match.is_winner ? 'Won' : 'Lost'}
                   </td>

@@ -527,7 +527,7 @@ function FriendsPage({
                 )}
                 {messages.map((message) => (
                   <article
-                    className={`max-w-[85%] self-start bg-[#29344e] p-[0.65rem_0.8rem] [overflow-wrap:anywhere] ${message.sender_id === player.id ? 'self-end bg-[#344b37]' : ''}`}
+                    className={`max-w-[85%] p-[0.65rem_0.8rem] [overflow-wrap:anywhere] ${message.sender_id === player.id ? 'self-end bg-[#344b37]' : 'self-start bg-[#29344e]'}`}
                     key={message.id}
                   >
                     <p className="whitespace-pre-wrap">{message.body}</p>

@@ -340,7 +340,7 @@ export const END_CHUNKS: Chunk[] = [
       GGGGPPPPPG
       GGGGGGGGGG
     `)
-	    , defineChunk('end_high', -1, [6, 7, 8], `
+	    , defineChunk('end_high', -1, [7, 8], `
         RRRRRRRRRR
         ..........
         ..........
@@ -358,7 +358,7 @@ export const END_CHUNKS: Chunk[] = [
         WWWWWWWWWW
     `)
 
-    , defineChunk('end_step_up', -1, [3, 4, 5], `
+    , defineChunk('end_step_up', -1, [4, 5], `
         RRRRRRRRRR
         ..........
         ..........
@@ -376,7 +376,7 @@ export const END_CHUNKS: Chunk[] = [
         WWWWWWWWWW
     `)
 
-    , defineChunk('end_step_down', -1, [5, 6, 7], `
+    , defineChunk('end_step_down', -1, [6, 7], `
         RRRRRRRRRR
         ..........
         ..........
@@ -448,7 +448,7 @@ export const END_CHUNKS: Chunk[] = [
         WWWWWWWWWW
     `)
 
-    , defineChunk('end_stepping_stones', -1, [3, 4, 5], `
+    , defineChunk('end_stepping_stones', -1, [4, 5], `
         RRRRRRRRRR
         ....RR....
         ....RR....
@@ -483,7 +483,7 @@ export const END_CHUNKS: Chunk[] = [
         WWWWWWWWWW
         WWWWWWWWWW
     `)
-	    , defineChunk('end_t_steps', -1, [9, 10, 11], `
+	    , defineChunk('end_t_steps', -1, [9, 10, 11, 12], `
         RRRRRRRRRR
         ....RR....
         ....RR....
@@ -599,7 +599,7 @@ export const MIDDLE_CHUNKS: Chunk[] = [
     WWWWWWWWWWWWW
 `),
 
-defineChunk('stairs_up_mid_high', 9, [6], `
+defineChunk('stairs_up_mid_high', 9, [7], `
     RRRRRRRRRR
     .R........
     .R........
@@ -616,11 +616,11 @@ defineChunk('stairs_up_mid_high', 9, [6], `
     WWWWWWWWWW
     WWWWWWWWWW
 `),
-defineChunk('island_cavern_5', 6, [6], `
+defineChunk('island_cavern_5', 6, [6, 7], `
     RRRRRRRRRRRRRRRRRRRR
     ....P....RR.........
     .........RR.........
-    ...G.....RR.........
+    ...P.....RR.........
     ..TW.....RR.........
     ...W.....RR.........
     .T.W.TT..RR.........
@@ -792,7 +792,7 @@ defineChunk('chimney_4', 10, [2, 3], `
     /* ====================================================================== */
 
     // 1. Petites plateformes en escalier : le joueur choisit son timing.
-    defineChunk('stepping_stones_low', 3, [4, 5], `
+    defineChunk('stepping_stones_low', 4, [4, 5], `
         RRRRRRRRRRR
         R.....P...W
         R.........W
@@ -811,14 +811,14 @@ defineChunk('chimney_4', 10, [2, 3], `
     `),
 
     // 2. Un obstacle central plus court, avec de l'espace pour l'aborder.
-    defineChunk('single_spike_mid', 6, [6],`
+    defineChunk('single_spike_mid', 7, [7],`
         RRRRRRRRRR
         .....RR...
         .....RR...
         .....RR...
         .....PP...
-        ..........
-        ...T.PP...
+        .T........
+        .....PP...
         ...PPWW...
         GGGGGWWGGG
         WWWWWWWWWW
@@ -830,7 +830,7 @@ defineChunk('chimney_4', 10, [2, 3], `
     `),
 
     // milestone2 3. Plateforme au-dessus d'un passage : saute ou passe dessous.
-    defineChunk('low_route_choice',  6, [4], `
+    defineChunk('low_route_choice',  9, [4], `
         RRRRRRRRRR
         ..........
         ..........
@@ -840,14 +840,14 @@ defineChunk('chimney_4', 10, [2, 3], `
         ..........
         ..........
         ..........
-        ..........
-        .PPPPPPPP.
-        GGGGGGGGGG
+        .........G
+        .PPPPPPPPW
+        GGGGGGGGGW
         WWWWWWWWWW
         WWWWWWWWWW
         WWWWWWWWWW
     `),
-	 defineChunk('wide_spikes_low', 4, [3, 4, 5], `
+	 defineChunk('wide_spikes_low', 4, [4, 5], `
         RRRRRRRRRR
         RRRRRRRRRR
         RRRRRRRRRR
@@ -883,7 +883,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         WWWWWWWWWW
     `),
 
-    defineChunk('step_up', 5, [3, 4], `
+    defineChunk('step_up', 5, [ 4], `
         RRRRRRRRRR
         ..........
         ..........
@@ -955,7 +955,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         WWWWWWWWWW
     `),
 
-    defineChunk('spikes_under_platform', 4, [3, 4, 5], `
+    defineChunk('spikes_under_platform', 4, [4, 5], `
         RRRRRRRRRR
         ..........
         ..........
@@ -973,7 +973,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         WWWWWWWWWW
     `),
 
-    defineChunk('t_stepping_pit', 4, [3, 4, 5], `
+    defineChunk('t_stepping_pit', 4, [ 4, 5], `
         RRRRRRRRRR
         ..........
         ..........
@@ -991,7 +991,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         WWWWWWWWWW
     `),
 
-    defineChunk('ceiling_spikes', 4, [3, 4, 5], `
+    defineChunk('ceiling_spikes', 4, [4, 5], `
         RRRRRRRRRR
         ...RRRR...
         ...RRRR...
@@ -1009,7 +1009,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         WWWWWWWWWW
     `),
 
-    defineChunk('hill', 4, [3, 4, 5], `
+    defineChunk('hill', 4, [4, 5], `
         RRRRRRRRRR
         ..........
         ..........
@@ -1026,7 +1026,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         WWWWWWWWWW
         WWWWWWWWWW
     `),
-	    defineChunk('spikes_flat_high', 5, [4, 5, 6], `
+	    defineChunk('spikes_flat_high', 5, [5, 6], `
         RRRRRRRRRR
         ..........
         ..........
@@ -1036,7 +1036,7 @@ defineChunk('chimney_4', 10, [2, 3], `
         ..........
         ..........
         ..........
-        ..PP..PP..
+        ..PPP.PP..
         GGGGGGGGGG
         WWWWWWWWWW
         WWWWWWWWWW

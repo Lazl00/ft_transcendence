@@ -23,7 +23,7 @@ body, #root {
 
 body {
     background-color: #0a2330;
-    background-image: url('/imgs/site_background.png');
+    background-image: url('/imgs/site.png');
     background-size: 100% auto; /* Adapte l'image à la largeur et conserve ses proportions en hauteur */
     background-position: top center; /* Cale le haut de l'image en haut de la page */
     background-repeat: no-repeat;

@@ -70,8 +70,6 @@ services:
     container_name: loki
     profiles:
       - "monitoring"
-    ports:
-      - "3100:3100"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/ready | grep -q ready || exit 1"]
       interval: 10s

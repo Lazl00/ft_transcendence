@@ -494,10 +494,14 @@ The infrastructure includes monitoring tools to keep track of application and se
 | Module | Type | Points | Implementation |
 |---|---|---:|---|
 | Semi-procedural map generation | Minor | 1 | Custom map generation using chunks, randomness and tile-related logic. |
+| walid walid | Minor | 1 | walid walid |
 
 **Justification:**
 
 The project includes a complex randomized map generation system designed to introduce variation between game environments while preserving coherent level structures and gameplay constraints.
+
+We thought having a complete monitoring was important, to make our API commands, server requests, and  
+
 
 ### Points Summary
 
